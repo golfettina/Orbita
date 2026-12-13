@@ -1,0 +1,34 @@
+body:not(.light){--sky:#222733;--bg:#181c24;--surface:#262c38;--accent:#a9c5ff;--line:#ffffff1a;--soft:#ffffff09;--muted:#aeb6c5}
+body.light{--sky:#edf1f8;--bg:#f8fafd;--surface:#fff;--accent:#27559c;--soft:#233a5710;--line:#233a5721;--ink:#17243a;--muted:#546179}
+body{background:linear-gradient(180deg,var(--sky) 0%,var(--bg) 60%)}
+.brand svg{background:var(--ink);color:var(--bg);padding:4px;width:28px;height:28px;border-radius:9px}
+.workbench{width:min(880px,100%);margin:auto;min-width:0;display:grid;grid-template-columns:1.04fr 1fr;gap:clamp(30px,6vw,82px);align-items:center;padding:clamp(16px,4vw,48px)}
+.workbenchCopy{min-width:0;animation:workbenchIn .24s var(--curve) both}
+.workbenchMark,.reportGlyph,.inspectorGlyph{width:37px;height:37px;display:grid;place-items:center;border:1px solid var(--line);border-radius:11px;background:var(--soft);color:var(--accent);margin-bottom:14px}
+.workbenchMark svg,.reportGlyph svg,.inspectorGlyph svg{width:19px;height:19px}
+.workbench h1,.workbench .found{font-size:clamp(31px,4.2vw,56px);font-weight:655;letter-spacing:-.05em;line-height:1.06;margin:0;padding:0;text-align:left}
+.workbench .found:hover{background:none;color:var(--accent)}
+.workbench p{font-size:13px;color:var(--muted);max-width:320px;margin-top:12px}
+.workbench p .text{padding:0}
+.workbenchAction{margin-top:22px}
+.scopeTabs{display:inline-flex;align-items:center;padding:3px;gap:3px;background:var(--soft);border:1px solid var(--line);border-radius:11px;margin:0 0 16px}
+.scopeTabs button{border-radius:8px;padding:7px 8px;white-space:nowrap;font-size:11.5px;color:var(--muted)}
+.scopeTabs button svg{width:13px;height:13px}
+.scopeTabs button[aria-pressed=true]{color:var(--ink);background:var(--surface);box-shadow:0 1px 5px #0001}
+.scopePanel{border:1px solid var(--line);border-radius:16px;background:var(--soft);min-width:0;padding:15px 15px 6px}
+.scopePanelHead{display:flex;align-items:center;justify-content:space-between;font-size:13px;font-weight:630;padding:0 3px 11px}
+.scopePanelHead b{font-size:11px;color:var(--muted);border:1px solid var(--line);border-radius:6px;padding:2px 6px}
+.scopePanel ul{margin:0;padding:0;list-style:none}
+.scopePanel li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:11px;border-top:1px solid var(--line);padding:11px 3px;font-size:13px;animation:workbenchIn .30s var(--curve) both;animation-delay:calc(var(--i)*35ms)}
+.scopePanel li>i{background:var(--soft);border:1px solid var(--line);display:grid;place-items:center;width:34px;height:34px;border-radius:8px;color:var(--accent);font-style:normal}
+.scopePanel li>b{color:var(--muted);font:11px ui-monospace,Menlo}
+.reportGlyph{margin-bottom:14px}
+.inspectorGlyph{margin:7px 0 10px}
+main .wait{gap:0}
+.scanVisual{height:56px;width:132px;border:1px solid var(--line);border-radius:13px;background:var(--soft);display:grid;place-items:center;margin-bottom:19px}
+.scanSlats{display:flex;align-items:center;justify-content:center;gap:6px}
+.scanSlats i{width:9px;height:25px;border-radius:3px;background:var(--accent);opacity:.28;transform-origin:center;animation:scanActive 1.35s ease-in-out infinite}
+.scanSlats i:nth-child(2){animation-delay:.10s}.scanSlats i:nth-child(3){animation-delay:.20s}.scanSlats i:nth-child(4){animation-delay:.30s}.scanSlats i:nth-child(5){animation-delay:.40s}.scanSlats i:nth-child(6){animation-delay:.50s}
+@keyframes scanActive{0%,62%,100%{opacity:.28;transform:scaleY(.7)}25%{opacity:1;transform:scaleY(1.13)}}
+@keyframes workbenchIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+@media(prefers-reduced-motion:reduce){.scanSlats i,.workbenchCopy,.scopePanel li{animation:none;transform:none}.scanSlats i:nth-child(3){opacity:.82}}

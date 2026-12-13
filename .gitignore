@@ -1,0 +1,15 @@
+.DS_Store
+*.app/
+*.zip
+*.ipa
+*.dmg
+*.pkg
+*.o
+.build/
+DerivedData/
+*.xcuserstate
+xcuserdata/
+.env
+.env.*
+
+Vendor/bin/status-go

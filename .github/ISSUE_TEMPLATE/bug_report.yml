@@ -1,0 +1,23 @@
+name: Bug report
+description: Report incorrect behavior in Orbita
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Orbita build, macOS version and chip
+      placeholder: 'Build 21, macOS version, Apple M4'
+    validations:
+      required: true
+  - type: textarea
+    id: behavior
+    attributes:
+      label: Expected and actual behavior
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Do not attach private paths or logs. For security issues, use private reporting.
+    validations:
+      required: true

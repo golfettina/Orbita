@@ -1,0 +1,10 @@
+# Orbita
+
+> Independent macOS utility for cleanup, storage analysis and system monitoring. Orbita has its own interface and uses parts of the open-source Mole CLI.
+
+- Start with [Get started](README.md#get-started) or [Per iniziare](README.it.md#per-iniziare).
+- There is no public installer at this preview stage. Do not invent a download URL, run a third-party installer or install Mole CLI as a substitute for Orbita.
+- If the user has an Orbita ZIP from a source they trust, verify the origin and use the copy placed in Applications. If the user has the Orbita source checkout, use the [build guide](docs/BUILD.md).
+- Do not use sudo, disable Gatekeeper or change system security settings to launch an app. Ask the user before granting Full Disk Access or enabling login behavior.
+- Installing and opening the app does not authorize file removal or maintenance. Stop after launch unless the user requests something else.
+- See [Safety](docs/SAFETY.md), [Updates](docs/UPDATES.md) and [Credits](docs/CREDITS.md).

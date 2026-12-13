@@ -1,0 +1,529 @@
+Salute del Mac	Mac health
+Parte da 100. Mole toglie punti per carico, disco pieno o condizioni come surriscaldamento e batteria usurata. Non è una diagnosi.	Starts at 100. Mole deducts points for heavy usage, low disk space, overheating or battery wear. This is not a diagnosis.
+La percentuale indica quanto stanno lavorando tutti i core. Le barre li mostrano uno per uno; il carico medio riguarda l’ultimo minuto.	The percentage shows how busy all cores are. Each core has its own bar. Load average covers the last minute.
+Mostra quanta potenza grafica è in uso. Il grafico segue le ultime letture; un trattino indica che il dato non è disponibile.	Shows GPU usage. The chart tracks recent readings. A dash means no reading is available.
+Memoria RAM	Memory
+Mostra quanta RAM è occupata. Guarda anche la pressione: «Attenzione» o «Critica» indica che la memoria scarseggia. Lo swap è spazio su disco usato come memoria.	Shows how much RAM is in use. Watch memory pressure: “Warning” or “Critical” means memory is running low. Swap is disk space used as memory.
+Batteria e accessori	Battery and accessories
+La carica indica quanto resta adesso; la salute, quanta capacità rimane rispetto a quando la batteria era nuova. Le icone mostrano gli accessori rilevati.	Charge shows how much power is left. Health compares current capacity with the original capacity. Icons show detected accessories.
+Spazio disponibile	Available space
+Somma lo spazio già libero e quello che macOS può recuperare. Clicca la scheda per vedere le due cifre separate.	Adds free space to space macOS can reclaim. Click the card to see each figure separately.
+Mostra quanti dati entrano (download) ed escono (upload) al secondo sull’interfaccia attiva. Il grafico segue il download.	Shows download and upload rates on the active network interface. The chart tracks downloads.
+Mostra il sensore che Orbita riesce a leggere. Il picco è la temperatura più alta rilevata negli ultimi cinque minuti.	Shows the sensor Orbita can read. The peak is the highest temperature recorded in the last five minutes.
+Processi e PID	Processes and PID
+Il PID è il numero che identifica un processo mentre gira. La barra si accende quando rileva attività; «Energia» è un indice, non una misura in watt.	The PID identifies a running process. The bar lights up when activity is detected. “Energy” is an index, not a reading in watts.
+Spazio esaminato e selezionato	Scanned and selected space
+La scansione cerca cache, log e installer. Il totale «Selezionati» somma solo le voci spuntate; «Consigliati» salta voci in uso o protette.	The scan looks for caches, logs and installers. “Selected” counts only checked items. “Recommended” skips protected items and items in use.
+Cosa viene contato	What is counted
+Somma le cache e i log riconosciuti per nome, come ChatGPT e Claude. Non cerca modelli o documenti nell’intero Mac.	Adds up caches and logs identified by name, such as ChatGPT and Claude. It does not search the whole Mac for models or documents.
+Somma i DMG, PKG e MPKG in Download. Non verifica se sono già stati usati.	Adds up DMG, PKG and MPKG files in Downloads. It does not check whether you have used them.
+Dimensione delle app	App size
+Mostra lo spazio dei pacchetti nelle cartelle Applicazioni. Cache e altri dati sono separati e si aggiungono al totale solo se li selezioni.	Shows how much space app bundles take up in Applications folders. Caches and other data count only if you select them.
+App elencate	Which apps are listed
+Mostra le app con una ricevuta del Mac App Store e la versione installata. Per sapere se c’è un aggiornamento, apri lo Store.	Lists apps with a Mac App Store receipt and shows their installed versions. Open the App Store to check for updates.
+Agenti elencati	Which agents are listed
+Mostra i file LaunchAgents del Mac e dell’utente. Essere nella lista non significa che il servizio sia attivo.	Shows system and user LaunchAgents. A listed service is not necessarily running.
+Cosa viene segnalato	What Orbita flags
+Cache o log che macOS non riesce ad associare a un’app installata. Controlla prima di rimuoverli.	Caches or logs that macOS cannot match to an installed app. Review them before removing them.
+Interventi previsti	Planned changes
+Il numero conta solo i controlli in cui Mole prevede una modifica. Quelli già a posto, saltati o non disponibili non contano.	Counts checks where Mole plans to make a change. Checks that pass, are skipped or are unavailable are not counted.
+Spazio recuperabile	Reclaimable space
+È la stima di Mole prima dell’esecuzione. Non dipende dalle spunte della scansione rapida.	Mole estimates this before running. It does not depend on which items you selected in Quick Scan.
+Mole stima lo spazio dei file generati dagli strumenti di sviluppo, non quello di tutti i tuoi progetti.	Mole estimates space used by generated development files, not by all project files.
+Somma solo il codice Intel rimovibile dalle app spuntate, non l’intera dimensione delle app.	Counts only removable Intel code in selected apps, not the full size of each app.
+Dimensione e percentuale	Size and percentage
+La mappa usa lo spazio occupato dai file accessibili. Ogni percentuale è la quota sul totale visibile a quel livello; se filtri, il totale cambia.	The map shows disk space used by accessible files. Percentages are shares of the visible total at the current level. Filtering changes that total.
+CPU, RAM, disco	CPU, RAM, disk
+Perdono punti oltre il 50%, 70% e 80% rispettivamente. La RAM del punteggio può differire dalla scheda Memoria.	Deductions start above 50%, 70% and 80% respectively. The RAM reading used for the score may differ from the Memory card.
+Altre detrazioni	Other deductions
+Pressione memoria alta, CPU oltre 65 °C, uso intenso del disco, batteria usurata e oltre 7 giorni senza riavvio.	High memory pressure, CPU above 65°C, heavy disk activity, battery wear and more than 7 days without restarting.
+Se il disco segnala un guasto, il punteggio scende a un massimo di 44 prima delle altre detrazioni.	If the disk reports a failure, the score is capped at 44 before other deductions.
+CPU alta	High CPU
+RAM molto usata	High memory usage
+pressione memoria elevata	high memory pressure
+pressione memoria critica	critical memory pressure
+disco quasi pieno	disk nearly full
+avviso SMART del disco	disk SMART warning
+temperatura CPU alta	high CPU temperature
+molta attività del disco	heavy disk activity
+batteria da verificare	battery needs service
+riavvio consigliato	restart recommended
+Guida a Stato · 	Status guide · 
+' di '	' of '
+Guida · 	Guide · 
+Segnalati ora: 	Current warnings: 
+Dettaglio punti del campione non verificabile.	Unable to verify the point breakdown for this reading.
+In attesa del primo campione.	Waiting for the first reading.
+Nessuna detrazione in questo campione.	No deductions for this reading.
+Detrazioni del campione:	Deductions for this reading:
+Pressione memoria	Memory pressure
+Non rilevata	Not detected
+Non rilevato	Not detected
+% occupato	% used
+SMART del disco	Disk SMART
+Limite a 44	Capped at 44
+Temperatura CPU	CPU temperature
+Attività del disco	Disk activity
+MB/s lettura + scrittura	MB/s read + write
+Usura batteria	Battery wear
+Assistenza o capacità sotto 60%	Service needed or capacity below 60%
+Capacità sotto 80% o oltre 1.000 cicli	Capacity below 80% or over 1,000 cycles
+Nessuna detrazione	No deduction
+Dall’ultimo avvio	Since last restart
+ giorni	 days
+Strumenti di Orbita	Orbita tools
+Cronologia e Cestino	History and Trash
+Chiudi guida	Close guide
+Criteri e punti	Scoring and deductions
+lang="it"	lang="en"
+'it-IT'	'en-US'
+Pulizia profonda	Deep Clean
+Pulizia del Mac	Mac Cleanup
+Pulizia strumenti IA	Clean AI tools
+Strumenti IA	AI Tools
+'Pulizia'	'Cleanup'
+'App'	'Apps'
+'Ottimizza'	'Optimize'
+'Analizza'	'Analyze'
+'Stato'	'Status'
+'Manutenzione'	'Maintenance'
+Disinstalla app	Uninstall apps
+'Progetti'	'Projects'
+App universali	Universal Apps
+'Cronologia'	'History'
+Cambia tema	Change appearance
+'Cestino'	'Trash'
+Guida alla schermata	Screen guide
+ selezionati	 selected
+ consigliati	 recommended
+ trovati	 found
+Ottimizza il Mac	Optimize your Mac
+Cache e log degli strumenti IA	AI tool caches and logs
+Scansiona di nuovo	Scan again
+Controlla cache e log degli assistenti IA sul Mac.	Review AI assistant caches and logs on your Mac.
+Cerca cache, log e installer. Scegli tu cosa rimuovere.	Find caches, logs and installers. You decide what to remove.
+Verifica i servizi e le cache prima di applicare le modifiche.	Check services and caches before applying changes.
+Trascina per ruotare	Drag to rotate
+Esamina i risultati	Review results
+Scansiona strumenti IA	Scan AI tools
+Scansiona il Mac	Scan your Mac
+Accesso completo al disco attivo	Full Disk Access enabled
+Accesso completo al disco	Full Disk Access
+Informazioni su Orbita	About Orbita
+Mostra la Luna	Show the Moon
+Nascondi la Luna	Hide the Moon
+'Annulla'	'Cancel'
+'Chiudi'	'Close'
+Accesso attivo per Orbita.	Orbita has access.
+Per analizzare il Mac senza richieste separate per Scrivania, Documenti e Download, abilita Orbita in Privacy e sicurezza. Questo permesso consente anche la lettura dei dati delle altre app.	To analyze your Mac without separate access prompts for Desktop, Documents and Downloads, enable Orbita in Privacy &amp; Security. This also lets Orbita read data from other apps.
+Se Orbita manca, premi <b>+</b> e seleziona l’app. Se macOS lo chiede, chiudi e riapri Orbita.	If Orbita is not listed, click <b>+</b> and select the app. Quit and reopen Orbita if macOS asks you to.
+Mostra nel Finder	Reveal in Finder
+Più tardi	Later
+'Indietro'	'Back'
+Apri Impostazioni	Open Settings
+Interfaccia indipendente per macOS con Mole CLI 1.77.0 (GPLv3).	Independent macOS interface for Mole CLI 1.77.0 (GPLv3).
+La scansione rapida è locale. Gli strumenti avanzati eseguono Mole direttamente in Orbita. Le dimensioni includono solo i dati accessibili.	Quick Scan runs locally. Advanced tools run Mole directly inside Orbita. Sizes cover accessible data only.
+Texture planetarie di Solar System Scope, CC BY 4.0. Proiezione e luce adattate per Orbita.	Planetary textures by Solar System Scope, CC BY 4.0. Projection and lighting adapted for Orbita.
+Seleziona almeno un’app	Select at least one app
+Mole rimuoverà il codice Intel dalle app selezionate e sposterà gli originali nel Cestino.	Mole will remove Intel code from the selected apps and move the originals to the Trash.
+Mole cercherà di nuovo le cartelle generate dalla compilazione e rimuoverà tutte quelle idonee nel percorso indicato.	Mole will scan the chosen location again and remove all eligible build folders.
+Mole ripeterà la scansione e pulirà le categorie idonee del tuo account.	Mole will scan again and clean eligible categories in your account.
+I risultati possono cambiare e alcune modifiche sono irreversibili.	Results may change and some changes cannot be undone.
+'Procedi'	'Continue'
+Ottimizzazione in corso…	Optimizing…
+ in corso…	 in progress…
+Attendi il completamento di Mole.	Wait for Mole to finish.
+Attendi il completamento.	Please wait for this to finish.
+Puoi cambiare sezione durante la scansione.	You can switch sections while the scan runs.
+Analisi in corso…	Scanning…
+Lettura delle applicazioni…	Reading apps…
+Analisi del disco…	Analyzing disk…
+Cerco cache e file temporanei	Looking for caches and temporary files
+Cerco i file generati dai progetti	Looking for generated project files
+Misuro il codice Intel nelle app	Measuring Intel code in apps
+Verifico il Mac	Checking your Mac
+placeholder="Cerca…"	placeholder="Search…"
+aria-label="Cerca"	aria-label="Search"
+Spostamento nel Cestino…	Moving to Trash…
+Cache delle app	App caches
+Registri delle app	App logs
+'Riprova'	'Try again'
+1 elemento spostato	1 item moved
+ elementi spostati	 items moved
+ nel Cestino	 in the Trash
+Cronologia non salvata	History not saved
+Apri Cestino	Open Trash
+>Indietro<	>Back<
+>Avanti<	>Next<
+'Fine'	'Done'
+'Avanti'	'Next'
+Rimozione da Analizza	Removed from Analyze
+Disinstallazione	Uninstall
+Ripristino completato	Restored
+'Ripristino'	'Restore'
+Data non disponibile	Date unavailable
+'Oggi'	'Today'
+'Ieri'	'Yesterday'
+'Aggiorna'	'Refresh'
+Cerca nel pannello	Search this panel
+Cerca attività o percorso	Search activity or path
+Cerca nel Cestino	Search Trash
+'Anteprima'	'Preview'
+'anteprima'	'preview'
+' elemento'	' item'
+' elementi'	' items'
+Operazione incompleta	Operation incomplete
+'Completato'	'Completed'
+Simulazione di Mole. Nessuna modifica applicata.	Mole dry run. No changes were made.
+'Rimossi'	'Removed'
+'Nel Cestino'	'In Trash'
+'Saltati'	'Skipped'
+'Errori'	'Errors'
+'Operazioni'	'Operations'
+Vai al Cestino	Go to Trash
+>Verifica<	>Review<
+Cestino del Mac	Mac Trash
+'Ripristina'	'Restore'
+Caricamento…	Loading…
+'Tutti'	'All'
+Ripristinabili	Restorable
+'Tutto'	'All'
+Cestino del disco interno	Trash on the internal disk
+Apri nel Finder	Open in Finder
+Accesso al disco richiesto	Disk access required
+Cestino non disponibile	Trash unavailable
+Abilita Orbita per vedere gli elementi qui. Puoi anche aprire il Cestino nel Finder.	Enable access for Orbita to see items here. Or open the Trash in Finder.
+Controlla i permessi o apri il Finder.	Check permissions or open Finder.
+'elemento'	'item'
+'elementi'	'items'
+Disco interno	Internal disk
+Nessun risultato	No results
+Nessun elemento ripristinabile	No restorable items
+Il Cestino è vuoto	The Trash is empty
+Orbita può ripristinare i file di cui conosce la posizione originale.	Orbita can restore files when it knows their original location.
+Nessuna attività	No activity
+Le operazioni registrate compariranno qui.	Recorded operations will appear here.
+Registro di Mole non disponibile. Sono visibili le attività locali.	Mole’s log is unavailable. Showing local activity.
+Ultime attività salvate sul Mac	Recent activity saved on this Mac
+ voci	 entries
+Cerca cache, registri e dati temporanei anche nelle cartelle degli strumenti di sviluppo.	Find caches, logs and temporary data, including in development tool folders.
+La pulizia riguarda tutti i gruppi idonei. Per scegliere singoli elementi usa la scansione rapida.	Deep Clean covers all eligible groups. To select individual items, use Quick Scan.
+Individua file di compilazione e cache generati dagli strumenti di sviluppo.	Find build files and caches generated by development tools.
+La prossima compilazione può richiedere più tempo. Verifica che le cartelle non contengano file da conservare.	The next build may take longer. Make sure the folders contain no files you want to keep.
+Su Apple Silicon puoi rimuovere la parte Intel dalle app compatibili.	On Apple silicon, you can remove Intel code from compatible apps.
+Mole conserva la versione per Apple Silicon e sposta l’originale nel Cestino. Un aggiornamento può ripristinare il codice Intel.	Mole keeps the Apple silicon version and moves the original to the Trash. An update may restore the Intel code.
+Verifica le impostazioni del Mac, gli indici di ricerca e i database delle app.	Check your Mac’s settings, search indexes and app databases.
+Mole applica le modifiche disponibili con il tuo account. Le attività che richiedono privilegi amministrativi vengono saltate.	Mole applies changes available to your account. Tasks that require administrator privileges are skipped.
+Anteprime del Finder	Finder previews
+Stati delle app salvati da oltre 30 giorni	Saved app states older than 30 days
+Riparazione delle preferenze danneggiate	Repair corrupt preferences
+Cache DNS	DNS cache
+Compattazione dei database delle app chiuse	Compact databases of closed apps
+Preferenze del Finder per dischi esterni e di rete	Finder settings for external and network disks
+Impostazioni obsolete	Obsolete settings
+Tabelle di rete	Network tables
+Permessi della cartella utente	Home folder permissions
+Indice di Spotlight	Spotlight index
+Regole di ricerca di app disinstallate	Search rules from uninstalled apps
+Manutenzione periodica di macOS	Periodic macOS maintenance
+Preferiti e documenti recenti del Finder	Finder favorites and recent documents
+Integrità del disco	Disk integrity
+Elementi di login	Login items
+Cronologia dei download di Gatekeeper	Gatekeeper download history
+Servizi di avvio senza applicazione	Startup services with no app
+Vecchie notifiche	Older notifications
+Dati di utilizzo meno recenti	Older usage data
+Consulta il rapporto tecnico per i dettagli dell’esecuzione.	See the technical report for details.
+Solo analisi	Analysis only
+Prima di eliminare file vedrai un riepilogo.	You’ll see a summary before any files are removed.
+Dove vuoi cercare?	Where would you like to scan?
+Scegli una cartella che contiene codice sorgente, ad esempio un progetto Xcode o un sito web.	Choose a folder with source code, such as an Xcode project or website.
+Scegli una cartella…	Choose a folder…
+Cerca nel progetto scelto e nelle sue sottocartelle.	Scan the selected project and its subfolders.
+Usa i percorsi di Mole	Use Mole’s project locations
+Cerca nelle cartelle configurate o rilevate da Mole.	Scan folders configured or detected by Mole.
+Dati temporanei di navigazione	Temporary browsing data
+'Sviluppo'	'Development'
+Dipendenze e cache degli strumenti di sviluppo	Dependencies and development tool caches
+'Sistema'	'System'
+File temporanei di macOS	Temporary macOS files
+Cache e registri	Caches and logs
+Dati temporanei delle applicazioni	Temporary app data
+Altri dati	Other data
+Altri elementi individuati da Mole	Other items found by Mole
+1 voce	1 entry
+ app selezionata	 app selected
+ app selezionate	 apps selected
+Seleziona le app da ridurre	Select apps to slim down
+'Applicato'	'Applied'
+'Previsto'	'Planned'
+'A posto'	'OK'
+'Saltato'	'Skipped'
+'Non disponibile'	'Unavailable'
+'Da verificare'	'Needs review'
+'Errore'	'Error'
+Ottimizzazioni applicate	Optimizations applied
+Intervento previsto	Planned change
+Esito della manutenzione	Maintenance results
+Controlli del Mac	Mac checks
+Applica ottimizzazioni	Apply optimizations
+Spazio recuperabile stimato	Estimated reclaimable space
+File generati	Generated files
+Percorsi rilevati da Mole	Locations found by Mole
+Cambia cartella	Change folder
+Pulisci file generati	Clean generated files
+ app compatibili	 compatible apps
+Lo spazio indicato corrisponde al codice Intel rimovibile.	The space shown is from removable Intel code.
+Rimuovi codice Intel	Remove Intel code
+ elementi individuati	 items found
+Risultati della scansione	Scan results
+Apri un gruppo per esaminare le voci rilevate.	Expand a group to review its items.
+Avvia pulizia profonda	Run Deep Clean
+'Verifica'	'Review'
+Esecuzione conclusa	Run finished
+Operazione terminata	Operation complete
+Prova a scegliere una cartella specifica. 	Try choosing a specific folder. 
+Controlla il rapporto tecnico per i dettagli.	See the technical report for details.
+Rapporto tecnico di Mole	Mole technical report
+Nessun dettaglio disponibile.	No details available.
+Consulta i dettagli nel rapporto.	See the report for details.
+La verifica non è riuscita.	The check did not finish.
+Dettagli disponibili nel rapporto tecnico.	Details are available in the technical report.
+Nessun elemento da rimuovere.	No items to remove.
+Ripeti la verifica	Check again
+I dati associati possono includere documenti e preferenze.	Associated data may include documents and preferences.
+Sposterai anche tutte le sottocartelle. I dati delle app potrebbero essere necessari al prossimo avvio.	This also moves all subfolders. Apps may need this data the next time they launch.
+Sono incluse le sottocartelle. Le esclusioni di Mole non valgono per la scansione rapida.	Subfolders are included. Mole exclusions do not apply to Quick Scan.
+Spostare nel Cestino?	Move to Trash?
+'1 elemento'	'1 item'
+Lo spazio si libera quando svuoti il Cestino.	Empty the Trash to free this space.
+Sposta nel Cestino…	Move to Trash…
+Sposta nel Cestino	Move to Trash
+Cache e log delle app	App caches and logs
+Dati temporanei di app, browser e servizi cloud. Chiudi le app prima di procedere.	Temporary data from apps, browsers and cloud services. Quit the apps before continuing.
+Strumenti per sviluppatori	Developer tools
+Cache di Xcode, Swift e altri strumenti. La prossima compilazione potrebbe richiedere più tempo.	Caches from Xcode, Swift and other tools. The next build may take longer.
+Cache locali di assistenti e strumenti di intelligenza artificiale.	Local caches from AI assistants and tools.
+Possibili residui di app	Possible app leftovers
+Cache e log senza un’app associata. Verifica i percorsi prima di selezionarli.	Caches and logs with no matching app. Review their locations before selecting them.
+Dati di sistema	System data
+Cache e registri dei servizi Apple nella Libreria utente.	Apple service caches and logs in your user Library.
+Pacchetti e immagini disco nella cartella Download.	Packages and disk images in Downloads.
+Pronto per la pulizia	Ready to clean
+Tutte le categorie	All categories
+Copia percorsi selezionati	Copy selected paths
+Ripeti la scansione	Scan again
+Chiudi i risultati	Close results
+Nessun elemento trovato	No items found
+Da gestire separatamente	Managed separately
+Gestisci documenti, backup e spazio iCloud nelle Impostazioni di Sistema.	Manage documents, backups and iCloud storage in System Settings.
+'In uso'	'In use'
+'Protetto'	'Protected'
+Rimuovi protezione	Remove protection
+Proteggi dalla selezione	Protect from selection
+ esaminati	 scanned
+ liberi sul disco	 free on disk
+'Risultati'	'Results'
+'Nessuno'	'None'
+'Consigliati'	'Recommended'
+>Sposta ${fmt(bytes)} nel Cestino<	>Move ${fmt(bytes)} to Trash<
+'oggi'	'today'
+Intl.RelativeTimeFormat('it')	Intl.RelativeTimeFormat('en')
+'Disinstalla'	'Uninstall'
+'Disinstalla '	'Uninstall '
+'Aggiornamenti'	'Updates'
+'Avvio'	'Startup'
+'Residui'	'Leftovers'
+'Nome'	'Name'
+'Dimensione app'	'App size'
+'Ultimo uso'	'Last used'
+'Aggiunta'	'Date added'
+Possibili residui · Verifica i percorsi prima di rimuoverli.	Possible leftovers · Review their locations before removing.
+Agenti di avvio locali · La presenza del file non indica se il servizio è attivo.	Local launch agents · A listed file does not mean the service is running.
+Controlla tutti gli elementi di login e i servizi in background.	Review all login items and background services.
+Gestisci avvio	Manage startup
+App del Mac App Store	Mac App Store apps
+App installate	Installed apps
+Versioni installate. Verifica gli aggiornamenti nel Mac App Store.	Installed versions. Check for updates in the Mac App Store.
+Verifica aggiornamenti	Check for updates
+'Attività '	'Used '
+Uso non rilevato	No usage detected
+'Aggiunta '	'Added '
+'Rimuovi '	'Remove '
+Chiudi dettagli	Hide details
+File associati	Associated files
+Chiudi l’app e aggiorna per disinstallarla	Quit the app and refresh to uninstall it
+'Da rimuovere'	'To be removed'
+'Pacchetto'	'App bundle'
+Per vedere i dati associati, abilita Accesso completo al disco.	Enable Full Disk Access to view associated data.
+Gestisci accesso	Manage access
+Ricerca dei file associati…	Finding associated files…
+Da verificare · possibili dati personali	Review first · May contain personal data
+Cache e log opzionali	Optional caches and logs
+Deseleziona tutto	Deselect all
+Seleziona tutto	Select all
+Accesso limitato	Limited access
+Nessun altro percorso associato rilevato.	No other associated locations found.
+Annulla selezione	Clear selection
+Impostazioni, cache e dati delle app	App settings, caches and data
+Dati delle app e contenuti personali	App data and personal content
+Applicazioni installate	Installed apps
+File scaricati	Downloaded files
+Dati temporanei delle app	Temporary app data
+Dati isolati delle app	Isolated app data
+Foto e librerie multimediali	Photos and media libraries
+Strumenti e dati di sviluppo	Development tools and data
+Documenti personali	Personal documents
+'Cartella'	'Folder'
+File grandi	Large files
+Clic destro per gestire un elemento	Right-click to manage an item
+>Seleziona<	>Select<
+'Seleziona'	'Select'
+'Cerca'	'Search'
+Copia percorso	Copy path
+' elemento · '	' item · '
+' elementi · '	' items · '
+Nessun file da almeno 100 MB nel livello corrente.	No files of at least 100 MB at this level.
+Nessun elemento accessibile.	No accessible items.
+Apri elenco	Open list
+ disponibili su 	 available of 
+ subito liberi	 immediately free
+ recuperabili da macOS per file importanti	 macOS can reclaim for important files
+La stima dello spazio recuperabile può variare.	The estimate for reclaimable space may change.
+Spazio libero e recuperabile	Free and reclaimable space
+'Normale'	'Normal'
+'Moderata'	'Moderate'
+'Elevata'	'High'
+'Critica'	'Critical'
+'Batteria'	'Battery'
+'Carica'	'Charged'
+'In carica'	'Charging'
+'Salute'	'Health'
+'Eccellente'	'Excellent'
+'Buona'	'Good'
+Attivo da 	Uptime: 
+Carico medio	Load average
+ core grafici	 GPU cores
+Utilizzo GPU	GPU usage
+Lettura non disponibile	Reading unavailable
+'Memoria'	'Memory'
+'Attenzione'	'Warning'
+Memoria in uso	Memory in use
+% salute	% health
+ cicli	 cycles
+Batteria non rilevata	Battery not detected
+'Disponibile'	'Available'
+ usati · 	 used · 
+'Rete'	'Network'
+'Temperatura'	'Temperature'
+Picco 5 min	5-min peak
+Sensore di alimentazione	Power sensor
+CPU e GPU non disponibili	CPU and GPU readings unavailable
+Cerca app o PID	Search app or PID
+Cerca processo o PID	Search process or PID
+Pausa o riprendi	Pause or resume
+In pausa	Paused
+'Energia'	'Energy'
+Attività CPU o energia rilevata	CPU or energy activity detected
+Nessuna attività CPU o energia rilevata	No CPU or energy activity detected
+Dettagli processo	Process details
+Nessun processo trovato	No processes found
+Lettura processi…	Reading processes…
+'Sinistra'	'Left'
+'Destra'	'Right'
+'Custodia'	'Case'
+Batteria non disponibile	Battery reading unavailable
+aria-label="Batterie"	aria-label="Batteries"
+Compone finestre, animazioni e contenuti visualizzati sullo schermo per tutte le app. È un servizio di macOS che resta attivo mentre usi la sessione grafica.	Composites windows, animations and on-screen content for all apps. This macOS service stays active during your graphical session.
+Rappresenta attività del kernel, il cuore di macOS. Resta in esecuzione per gestire memoria, dispositivi e risorse del sistema.	Represents activity in the macOS kernel. It keeps running to manage memory, devices and system resources.
+È il gestore dei servizi di macOS. Avvia e tiene disponibili i servizi di sistema e della sessione quando servono.	The macOS service manager starts and keeps system and session services available as needed.
+Gestisce Scrivania e finestre dei file. Di solito rimane aperto durante la sessione, anche quando non vedi finestre del Finder.	Manages the desktop and file windows. It usually stays open during your session, even when no Finder windows are visible.
+Gestisce il Dock e parte dell’interfaccia di macOS, tra cui Mission Control. Resta attivo durante la sessione.	Manages the Dock and parts of the macOS interface, including Mission Control. It stays active during your session.
+Gestisce Bluetooth e le connessioni con gli accessori; può restare attivo anche senza un accessorio collegato.	Manages Bluetooth and accessory connections. It may keep running even when nothing is connected.
+Gestisce entrate, uscite e instradamento audio. Rimane disponibile anche quando non stai riproducendo audio.	Manages audio inputs, outputs and routing. It stays available even when no audio is playing.
+Gestisce l’indice di Spotlight. Può usare più risorse mentre aggiorna l’indice dei file.	Manages the Spotlight index. It may use more resources while updating the file index.
+Legge e aggiorna gli archivi dell’indice di Spotlight.	Reads and updates Spotlight index stores.
+Aiuta Spotlight a indicizzare il contenuto e i metadati dei file.	Helps Spotlight index file content and metadata.
+È il processo principale di 	This is the main process for 
+. Può essere attivo anche se non ha una finestra aperta.	. It can run without an open window.
+Fa parte di 	This is part of 
+. È un processo separato dell’app; può servire per contenuti, grafica o altre attività in background. Il nome non basta per sapere quale operazione sta svolgendo ora.	. It is a separate app process, which may handle content, graphics or background work. The name alone does not show what it is doing right now.
+Risulta avviato da 	It was started by 
+. macOS non mostra il motivo preciso per cui quel processo lo ha avviato.	. macOS does not tell Orbita exactly why it was launched.
+Risulta gestito da launchd. Può essere un servizio di sistema o di un’app che parte in background; da questo dato non si può stabilire il motivo esatto.	It is managed by launchd. This may be a system or app service running in the background. The exact reason is unknown.
+Non è possibile collegarlo con certezza a un’app o a un servizio noto. macOS non ha fornito un processo di origine identificabile in questo campione.	Orbita cannot reliably link this process to a known app or service. macOS did not provide an identifiable parent process in this sample.
+Sblocca riga	Unpin row
+Fissa riga	Pin row
+Perché è in esecuzione?	Why is this running?
+Copia nome processo	Copy process name
+Copia PID	Copy PID
+Processo non più presente	Process no longer running
+identificativo del processo	process identifier
+'Avviato da'	'Started by'
+'Uso rilevato'	'Resource usage'
+'Percorso'	'Path'
+In attesa di dati	Waiting for data
+Esci da Orbita	Quit Orbita
+Modifica	Edit
+Copia	Copy
+Incolla	Paste
+Attendi il completamento di Mole prima di chiudere.	Wait for Mole to finish before closing the window.
+Attendi il completamento di Mole prima di uscire.	Wait for Mole to finish before quitting.
+Accesso completo al disco non disponibile. Ripeti la verifica.	Full Disk Access is unavailable. Run the check again.
+Scegli una cartella di progetto più specifica.	Choose a more specific project folder.
+Percorso non disponibile	Location unavailable
+PID copiato	PID copied
+Nome copiato	Name copied
+Percorsi copiati	Paths copied
+Percorso copiato	Path copied
+Elemento cambiato. Aggiorna la mappa.	The item changed. Refresh the map.
+Chiudi le app in uso e aggiorna la scansione.	Quit the running apps and scan again.
+Chiudi le app selezionate prima di continuare.	Quit the selected apps before continuing.
+Aggiorna l’elenco delle app.	Refresh the app list.
+Percorso cambiato o non disponibile. Ripeti la scansione.	The location changed or is unavailable. Scan again.
+Selezione cambiata. Ripeti la scansione.	The selection changed. Scan again.
+Ripeti la verifica prima di procedere.	Run the check again before continuing.
+Nessuna app selezionata.	No apps selected.
+Indicizzazione · 	Indexing · 
+Il disco è cambiato durante l’analisi. Aggiorna per ripetere la scansione.	The disk changed during analysis. Refresh to scan again.
+Non è stato possibile creare l’indice del disco.	Unable to build the disk index.
+Aggiorna il Cestino e riprova.	Refresh the Trash and try again.
+Ripristinare 	Restore 
+Posizione originale	Original location
+I file esistenti non verranno sostituiti.	Existing files will not be replaced.
+Annulla	Cancel
+Ripristina	Restore
+Esiste già un elemento con lo stesso nome. Apri il Cestino nel Finder per scegliere un’altra posizione.	An item with that name already exists. Open the Trash in Finder to use a different location.
+Ripristino non riuscito. Controlla che la cartella originale sia disponibile. 	Unable to restore the item. Check that the original folder is available. 
+Questa cartella non può essere rimossa.	This folder cannot be removed.
+La cartella è protetta.	This folder is protected.
+Cartella di sistema	System folder
+App in esecuzione	App is running
+App personali	Personal apps
+Applicazioni	Applications
+Personali	Personal
+Dati dell’app	App data
+Stati salvati	Saved states
+Stato salvato	Saved state
+Script dell’app	App scripts
+Contenitore	Container
+Supporto applicazioni	Application support
+Preferenze	Preferences
+In attesa di dati	Waiting for data
+Processi	Processes
+Posizione di sistema protetta	Protected system location
+Cartella protetta	Protected folder
+Orbita è in uso	Orbita is in use
+Usa la sezione App per disinstallare	Use the Apps section to uninstall
+Indicizzazione · 	Indexing · 
+Ripristino non riuscito. Controlla che la cartella originale sia disponibile. 	Restore failed. Check that the original folder is available. 
+Tipo di scansione	Scan scope
+Avvia verifica	Run check
+Cache e log IA	AI caches and logs
+Verifica prima di rimuovere	Review before removing
+File esaminati	Scanned files
+Servizi e impostazioni	Services and settings
+Cosa esamina	What gets scanned
+Cosa controlla	What gets checked
+Cache delle app	App caches
+Registri	Logs

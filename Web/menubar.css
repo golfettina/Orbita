@@ -1,0 +1,64 @@
+.prefMenuBar input{width:16px;height:16px;accent-color:var(--accent)}
+body.orbitaMenu{--bg:#181c24;--surface:#262c38;--accent:#a9c5ff;--ink:#f4f6fb;--muted:#aeb6c5;--line:#ffffff1a;--soft:#ffffff09;background:var(--bg);overflow:hidden}
+body.orbitaMenu.light{--bg:#f4f7fc;--ink:#17243a;--muted:#546179;--accent:#27559c;--soft:#233a570a;--surface:white;--line:#233a5721;background:var(--bg)}
+.orbitaMenu>header{display:none}
+main.menuStatus{height:100vh;max-height:100vh;overflow:auto;overscroll-behavior:contain;display:flex;flex-direction:column;justify-content:flex-start;gap:8px;max-width:none;padding:10px 11px 11px;scrollbar-width:thin}
+.menuStatus>*{flex-shrink:0}
+.menuStatus #tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:auto;gap:7px;min-height:auto;align-content:start}
+.menuStatus #tiles .tile{height:85px;padding:8px 9px;border-radius:10px;overflow:hidden}
+.menuStatus #tiles .tile .cap{font-size:11px;width:100%;gap:3px}
+.menuStatus #tiles .tile .cap span{font-size:9px;padding:2px 3px}
+.menuStatus #tiles .tile .cap svg{width:12px;height:12px}
+.menuStatus #tiles .tile strong{font-size:21px}
+.menuStatus #tiles .tile strong em{font-size:10px}
+.menuStatus #tiles .tile small{font-size:10px;max-width:100%}
+.menuStatus #tiles .tile .wave,.menuStatus #tiles .tile .cores,.menuStatus #tiles .tile .noData{height:16px}
+.menuStatus #tiles .tile>.meter{margin:2px 0;height:4px}
+.menuStatus #tiles .tile.health{grid-column:span 2;height:70px;padding:8px 10px}
+.menuStatus #tiles .tile.health strong{font-size:26px}
+.menuStatus #tiles .tile.health strong em{font-size:12px;margin-left:4px}
+.menuStatus #tiles .tile.health small,.menuStatus #tiles .tile.health .cap span{display:none}
+.menuStatus #tiles .tile.power{grid-column:span 2;height:68px}
+.menuStatus #tiles .tile.power>.wave,.menuStatus #tiles .tile.power>.noData{display:none}
+.menuStatus .devices{max-width:47%;right:10px;top:23%}
+.menuStatus .devices .device{width:27px;height:27px}
+.menuStatus .menuMeta{grid-column:span 2;display:flex;align-items:flex-start;gap:4px;justify-content:space-between}
+#menuChips{display:flex;gap:3px;flex-wrap:wrap}
+#menuChips span,.menuStatus #menuLogin{font-size:9.5px;line-height:1.2;background:var(--soft);border:1px solid var(--line);border-radius:5px;padding:3px 4px;white-space:nowrap}
+.menuProcesses,.menuFooter{border:1px solid var(--line);border-radius:10px;background:var(--soft);overflow:hidden}
+.menuProcHead,.menuStatus .proc{display:grid;grid-template-columns:minmax(0,1fr) 63px 53px 21px;align-items:center;padding:0 6px}
+.menuProcHead{height:29px;font-size:11px;border-bottom:1px solid var(--line)}
+.menuProcHead b{font-weight:620;padding-left:4px}
+.menuProcHead .menuButton{padding-right:2px;justify-content:flex-end;font-size:10px}
+.menuStatus .proc span{height:23px;font-size:11px;gap:4px}
+.menuStatus .proc span:nth-child(4){display:none}
+.menuStatus .proc span:last-child{font-size:0}
+.menuStatus .proc span:last-child button{font-size:11px}
+.menuStatus .proc .processLoad{display:none}
+.menuStatus .proc .procCPU b{width:auto}
+.menuStatus .proc svg,.menuStatus .proc img{width:13px;height:13px}
+.menuStatus .procBody{height:115px;overflow:hidden}
+.menuStatus .empty{padding:10px;font-size:11px}
+.menuActions,.menuLinks{display:flex;align-items:center;justify-content:space-between;gap:3px;padding:4px 5px}
+.menuActions{border-bottom:1px solid var(--line)}
+.menuLinks{border-top:1px solid var(--line)}
+.menuButton{font-size:10.5px;padding:4px 5px;border-radius:5px;gap:4px;color:var(--muted)}
+.menuButton svg{width:14px;height:14px}
+.menuButton[aria-pressed=true]{color:var(--accent)}
+.menuButton[data-activity=active]{color:#36c897;background:var(--soft)}
+#menuMic[data-activity=active]{color:#efa457}
+.menuTotals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));text-align:center;gap:4px;padding:8px 4px}
+.menuTotals strong{font-size:16px;font-weight:650}
+.menuTotals small{font-size:9.5px;margin:2px 0 0}
+#menuError:not([hidden]){padding:5px 9px;font-size:11px}
+.orbitaMenu dialog:not(#pageGuide){max-width:calc(100vw - 22px);max-height:calc(100vh - 22px);overflow:auto;width:auto}
+.menuStatus #tiles .tile.health{grid-row:1;grid-column:1 / -1}
+.menuStatus .menuMeta{grid-row:2;grid-column:1 / -1}
+.menuStatus #tiles .tile.cpu{grid-row:3;grid-column:1}
+.menuStatus #tiles .tile.gpu{grid-row:3;grid-column:2}
+.menuStatus #tiles .tile.ram{grid-row:4;grid-column:1}
+.menuStatus #tiles .tile.disk{grid-row:4;grid-column:2}
+.menuStatus #tiles .tile.network{grid-row:5;grid-column:1}
+.menuStatus #tiles .tile.temp{grid-row:5;grid-column:2}
+.menuStatus #tiles .tile.power{grid-row:6;grid-column:1 / -1}
+.menuStatus #tiles .tile.power .devices{top:29px;right:9px}
