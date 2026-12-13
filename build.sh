@@ -25,12 +25,12 @@ cat > "$app/Info.plist" <<PLIST
 <key>CFBundleIdentifier</key><string>local.orbita.mac</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleIconFile</key><string>Orbita</string>
-<key>CFBundleVersion</key><string>21</string>
+<key>CFBundleVersion</key><string>22</string>
 <key>OrbitaMoleVersion</key><string>1.77.0</string>
 <key>NSHighResolutionCapable</key><true/>
 </dict></plist>
 PLIST
 clang -fobjc-arc -c Sensors.m -o Sensors.o
-swiftc "$@" -module-cache-path /private/tmp/moleSwift main.swift Activity.swift Files.swift Monitor.swift DiskIndex.swift UpdateChecker.swift MenuBar.swift Sensors.o -o "$app/MacOS/Orbita"
+swiftc "$@" -module-cache-path /private/tmp/moleSwift main.swift Activity.swift Files.swift Monitor.swift DiskIndex.swift UpdateChecker.swift MenuBar.swift PageSwipe.swift Sensors.o -o "$app/MacOS/Orbita"
 if test -f Orbita.icns; then cp Orbita.icns "$app/Resources/"; fi
 codesign --force --sign - "$bundle"

@@ -57,7 +57,7 @@ function alignNav(){
 }
 window.addEventListener('resize',alignNav)
 const positions={}
-function page(k){
+function page(k,diskDestination=null){
  if(applying)return
  const changing=k!==current
  if($('.results')&&['apps','quick'].includes(view)){
@@ -85,6 +85,7 @@ function page(k){
   el.setAttribute('aria-current',active?'page':'false')
  }
  alignNav()
+ if(k!=='disk')rememberOrbitaPage()
  if(resume&&((k==='clean'&&cache.quick)||(k==='apps'&&cache.apps&&(appTab!=='residue'||cache.quick)))){
   query=resume.query
   if(k==='clean'){
@@ -92,7 +93,8 @@ function page(k){
   }else applications(appTab)
   $('.results').scrollTop=resume.y;return
  }
- if(k==='apps'||k==='disk')list(k)
+ if(k==='disk'&&diskDestination!==null)restoreOrbitaDisk(diskDestination)
+ else if(k==='apps'||k==='disk')list(k)
  else if(k==='status'){mac('stats');statusPage()}
  else if(k==='clean'&&pending.has('quick'))list('quick');else hero(k)
 }
@@ -300,7 +302,7 @@ function receive(k,v){
  if(k==='reviewTrash')return reviewTrash(v)
  if(k==='recycling'){applying=true;$('header').inert=true;main.inert=true;notify('Spostamento nel Cestino…');return}
  if(k==='access')return updateAccess(v)
- if(k==='blocked')return diskBlocked(v)
+ if(k==='blocked'){if(v==='disk')orbitaHistory.reject();return diskBlocked(v)}
  if(k==="project"){projectPath=v;preview("purge",true);return}
  if(k==="finished")return finished(v)
  if(k==='progress'){
@@ -315,8 +317,13 @@ function receive(k,v){
  if(k==='notice')return notify(v)
  if(k==='icons'){icons=v;return}
  if(k==='location'){locationParts=v;return}
+ if(k==='diskRoute'){orbitaDiskRoute=v;return}
+ if(k==='diskNavigationUnavailable'){
+  pending.delete('disk');orbitaHistory.reject();
+  if(view==='disk'&&cache.disk)diskView();return
+ }
  if(k==='diskInvalidated'){
-  pending.delete('disk');delete cache.disk
+  orbitaHistory.reject();pending.delete('disk');delete cache.disk
   if(view==='disk') {
    main.innerHTML='<section class="center wait"><h2>'+esc(v)+'</h2>'+btn('Riprova',"list(\'disk\',true,[-3])")+'</section>'
   }

@@ -181,6 +181,7 @@ function removeApps(){window.webkit.messageHandlers.mac.postMessage({op:'trash',
 const tips={'Library':'Impostazioni, cache e dati delle app','Application Support':'Dati delle app e contenuti personali','Applications':'Applicazioni installate','Downloads':'File scaricati','Caches':'Dati temporanei delle app','Containers':'Dati isolati delle app','Pictures':'Foto e librerie multimediali','Developer':'Strumenti e dati di sviluppo','Documents':'Documenti personali'}
 let diskPicked=new Set(),selecting=false
 function diskView(){
+ rememberOrbitaPage()
  query=''
  diskPicked.clear();selecting=false
  const path=['Mac',...locationParts].map((p,i)=>btn(esc(p),'goDisk('+(-10-i)+')','crumb')).join(icon('arrow'))

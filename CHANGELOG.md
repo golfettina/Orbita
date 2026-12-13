@@ -1,6 +1,10 @@
 # Changelog
 
-## Unreleased · build 21
+## Unreleased · build 22
+
+- Swipe with two fingers to go back or forward between sections and Analyze folders. The arrow follows the gesture; a short swipe cancels. Navigation never reverses file operations.
+
+## Build 21
 
 - Cleanup review, app management, disk analysis, maintenance previews and system monitoring.
 - Optional system monitor in the macOS menu bar.

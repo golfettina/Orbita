@@ -32,3 +32,10 @@ main .wait{gap:0}
 @keyframes scanActive{0%,62%,100%{opacity:.28;transform:scaleY(.7)}25%{opacity:1;transform:scaleY(1.13)}}
 @keyframes workbenchIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
 @media(prefers-reduced-motion:reduce){.scanSlats i,.workbenchCopy,.scopePanel li{animation:none;transform:none}.scanSlats i:nth-child(3){opacity:.82}}
+#pageSwipeBadge{position:fixed;z-index:500;top:50%;left:14px;display:grid;place-items:center;width:42px;height:42px;border-radius:50%;border:1px solid color-mix(in srgb,var(--ink),transparent 80%);box-shadow:0 6px 20px #0003;background:color-mix(in srgb,var(--ink),var(--accentText) 94%);color:var(--ink);pointer-events:none;opacity:0;transform:translate(var(--swipe-x,0px),-50%);transition:opacity .15s ease}
+#pageSwipeBadge[data-side=right]{left:auto;right:14px}
+#pageSwipeBadge.visible{opacity:var(--swipe-a,1);transition:none}
+#pageSwipeBadge.ready{background:var(--accent);border-color:transparent;color:var(--accentText)}
+#pageSwipeBadge svg{width:24px;height:24px}
+@media (prefers-reduced-motion:reduce){#pageSwipeBadge{transform:translateY(-50%);transition:none}}
+

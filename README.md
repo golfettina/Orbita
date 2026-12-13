@@ -15,6 +15,8 @@ Orbita is a free, independent macOS utility for cleanup, storage analysis and sy
 | **Analyze** | Browse a visual map of selected areas of your disk to see which folders take up space. |
 | **Status** | Check CPU, GPU, memory, storage, network and the busiest processes. Battery and temperatures depend on your hardware. |
 
+Swipe horizontally with two fingers to go back or forward between sections and Analyze folders. The arrow shows the direction; a short swipe cancels.
+
 ## Get started
 
 **Tested on Apple silicon (M4).** Intel support and the minimum macOS version have not been verified. Orbita starts in Italian when Italian is your preferred system language, and in English otherwise. You can change it in Orbita settings.

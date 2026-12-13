@@ -122,6 +122,46 @@ class Controller:NSObject,NSApplicationDelegate,NSWindowDelegate,WKScriptMessage
     var busy = Set<String>()
     var diskIndex:DiskIndex?
     var diskRevision=0
+    private var visitedDiskRoutes: [String:[URL]] = ["":[]]
+    private var pageSwipe = PageSwipe()
+    private var wheelMonitor: Any?
+    private var swallowSwipeMomentum = false
+
+    @discardableResult
+    private func signalSwipe(_ signal: PageSwipe.Signal) -> Bool {
+        let phase: String, value: Double
+        switch signal {
+        case .preview(let p): phase="preview";value=p
+        case .finish(let delta): phase="finish";value=Double(delta)
+        case .cancel: phase="cancel";value=0
+        }
+        web.evaluateJavaScript("window.orbitaPageSwipe?.('"+phase+"',"+String(value)+")")
+        return true
+    }
+
+    private func navigateScroll(_ e: NSEvent) -> NSEvent? {
+        guard e.window === window,window.isKeyWindow,window.attachedSheet==nil,
+              e.hasPreciseScrollingDeltas,loaded else { return e }
+        if e.momentumPhase != [] { return swallowSwipeMomentum ? nil : e }
+        if e.phase.contains(.mayBegin) { swallowSwipeMomentum=false;return e }
+        if e.phase.contains(.began) {
+            swallowSwipeMomentum=false
+            pageSwipe.begin()
+        }
+        if e.phase.contains(.ended) || e.phase.contains(.cancelled) {
+            guard let signal=pageSwipe.end(cancelled:e.phase.contains(.cancelled)) else { return e }
+            signalSwipe(signal)
+            return nil
+        }
+        guard e.phase.contains(.began) || e.phase.contains(.changed) else { return e }
+        let x=e.scrollingDeltaX * (e.isDirectionInvertedFromDevice ? 1 : -1)
+        if let signal=pageSwipe.move(x:x,y:e.scrollingDeltaY) {
+            swallowSwipeMomentum=true
+            signalSwipe(signal)
+            return nil
+        }
+        return e
+    }
     func invalidateDisk() {
         diskIndex=nil
         diskRevision+=1
@@ -230,7 +270,10 @@ class Controller:NSObject,NSApplicationDelegate,NSWindowDelegate,WKScriptMessage
         reportAccess(initial:first)
         if loaded {checkMoleUpdates()}
     }
-    func applicationWillTerminate(_ note:Notification) {monitor.stop();menuBar.releaseAwake()}
+    func applicationWillTerminate(_ note:Notification) {
+        if let wheelMonitor {NSEvent.removeMonitor(wheelMonitor)}
+        monitor.stop();menuBar.releaseAwake()
+    }
     static func chooseLanguage(preference:String,preferred:[String])->String {
         if preference=="en" || preference=="it" {return preference}
         let first=preferred.first?.lowercased().split(whereSeparator:{$0=="-" || $0=="_"}).first
@@ -324,6 +367,10 @@ class Controller:NSObject,NSApplicationDelegate,NSWindowDelegate,WKScriptMessage
         config.userContentController.add(self,name:"mac")
         web = WKWebView(frame:.zero,configuration:config)
         web.navigationDelegate = self
+        wheelMonitor=NSEvent.addLocalMonitorForEvents(matching:.scrollWheel) { [weak self] event in
+            guard let self else { return event }
+            return self.navigateScroll(event)
+        }
         window = NSWindow(contentRect:NSRect(x:0,y:0,width:1140,height:755),styleMask:[.titled,.closable,.miniaturizable,.resizable,.fullSizeContentView],backing:.buffered,defer:false)
         window.titlebarAppearsTransparent = true
         window.delegate=self
@@ -348,6 +395,10 @@ class Controller:NSObject,NSApplicationDelegate,NSWindowDelegate,WKScriptMessage
                 fflush(stdout)
             }
         }
+    }
+    func windowDidResignKey(_ notification: Notification) {
+        if let signal=pageSwipe.end(cancelled:true) {signalSwipe(signal)}
+        swallowSwipeMomentum=false
     }
     func windowShouldClose(_ sender:NSWindow)->Bool {
         if applying {send("notice","Attendi il completamento di Mole prima di chiudere.");return false}
@@ -404,6 +455,10 @@ class Controller:NSObject,NSApplicationDelegate,NSWindowDelegate,WKScriptMessage
         } else if !test && CommandLine.arguments.contains("--status") {web.evaluateJavaScript("page('status')")}
         if reopenPreferences {reopenPreferences=false;openPreferences()}
         #if SNAPSHOT
+        if CommandLine.arguments.contains("--navigation-test") {
+            runNavigationTest()
+            return
+        }
         if CommandLine.arguments.contains("--intro-test") {
             let suite="orbita.intro.test."+UUID().uuidString
             let defs=UserDefaults(suiteName:suite)!
@@ -442,6 +497,73 @@ class Controller:NSObject,NSApplicationDelegate,NSWindowDelegate,WKScriptMessage
         #endif
     }
     #if SNAPSHOT
+    func runNavigationTest() {
+        var g=PageSwipe()
+        g.begin()
+        precondition(g.move(x:6,y:18)==nil && g.move(x:110,y:2)==nil && g.end(cancelled:false)==nil)
+        g.begin()
+        precondition(g.move(x:22,y:3) != nil && g.end(cancelled:false)==PageSwipe.Signal.cancel)
+        g.begin()
+        precondition(g.move(x:92,y:2) != nil && g.end(cancelled:true)==PageSwipe.Signal.cancel)
+        g.begin()
+        precondition(g.move(x:92,y:2) != nil && g.end(cancelled:false)==PageSwipe.Signal.finish(-1))
+        g.begin()
+        precondition(g.move(x:-92,y:2) != nil && g.end(cancelled:false)==PageSwipe.Signal.finish(1))
+        let temp=URL(fileURLWithPath:CommandLine.arguments.last!)
+        diskIndex=DiskIndex(roots:[temp])
+        precondition(diskIndex != nil)
+        let script="""
+        const wait = async (check) => {
+         for (let n=0;n<100;n++){ if(check())return; await new Promise(r=>setTimeout(r,25)); }
+         throw Error('Timed out: '+current+' / '+orbitaDiskRoute)
+        };
+        function gesture(delta) {
+         window.orbitaPageSwipe('preview',delta===-1?1.05:-1.05);
+         const badge=document.getElementById('pageSwipeBadge');
+         if(!badge.classList.contains('ready')||badge.dataset.side!==(delta===-1?'left':'right'))throw Error('Missing arrow');
+         window.orbitaPageSwipe('finish',delta);
+         if(badge.classList.contains('visible'))throw Error('Stale arrow');
+        }
+        page('optimize');
+        window.orbitaPageSwipe('preview',0.6);window.orbitaPageSwipe('cancel',0);
+        if(current!=='optimize')throw Error('Cancelled gesture navigated');
+        gesture(-1);
+        if(current!=='clean')throw Error('Back did not navigate');
+        gesture(1);
+        if(current!=='optimize')throw Error('Forward did not navigate');
+        page('disk');
+        await wait(()=>!!cache.disk&&!pending.has('disk'));
+        const root=cache.disk.findIndex(x=>x.dir);
+        if(root<0)throw Error('Missing fixture');
+        openDisk(root);
+        await wait(()=>orbitaDiskRoute.includes('fixture'));
+        const one=orbitaDiskRoute;
+        const folder=cache.disk.findIndex(x=>x.name==='Nested');
+        if(folder<0)throw Error('Missing nested folder');
+        openDisk(folder);
+        await wait(()=>orbitaDiskRoute.endsWith('/Nested'));
+        gesture(-1);
+        await wait(()=>orbitaDiskRoute===one&&!pending.has('disk'));
+        gesture(-1);
+        await wait(()=>orbitaDiskRoute===''&&!pending.has('disk'));
+        gesture(1);
+        await wait(()=>orbitaDiskRoute===one&&!pending.has('disk'));
+        gesture(1);
+        await wait(()=>orbitaDiskRoute.endsWith('/Nested')&&!pending.has('disk'));
+        gesture(-1);
+        await wait(()=>orbitaDiskRoute===one&&!pending.has('disk'));
+        goDisk(-10);
+        await wait(()=>orbitaDiskRoute===''&&!pending.has('disk'));
+        if(orbitaHistory.target(1))throw Error('Forward branch was not cleared');
+        return 'OK · wheel thresholds, arrows, cancel, views, nested disk back/forward and branching';
+        """
+        Task { @MainActor in
+            do {
+                let value=try await web.callAsyncJavaScript(script,arguments:[:],in:nil,contentWorld:.page)
+                print(value ?? "No result");exit(value == nil ? 1 : 0)
+            } catch {print(error);exit(1)}
+        }
+    }
     func runMenuTest(_ surface:WKWebView) {
         let js="""
         (() => {
@@ -769,7 +891,7 @@ class Controller:NSObject,NSApplicationDelegate,NSWindowDelegate,WKScriptMessage
         }
         if op=="checkAccess" {reportAccess();return}
         let needsDisk=(op=="list" && ["quick","disk"].contains(key)) || (op=="preview" && tasks.contains(key)) || op=="apply" || op=="related"
-        if needsDisk && !diskAccessAvailable() {
+        if needsDisk && !diskAccessAvailable() && !(test && CommandLine.arguments.contains("--navigation-test") && key=="disk" && op=="list") {
             if op=="related",let i=(data["ids"] as? [Int])?.first {
                 send("related",[i,[]] as [Any])
                 reportAccess()
@@ -967,6 +1089,13 @@ class Controller:NSObject,NSApplicationDelegate,NSWindowDelegate,WKScriptMessage
                 folders.append(URL(fileURLWithPath:path))
             }
         }
+        if key=="disk",let route=data["diskLocation"] as? String {
+            guard let saved=visitedDiskRoutes[route],
+                  saved.allSatisfy({ (try? $0.resourceValues(forKeys:[.isDirectoryKey,.isSymbolicLinkKey])).map { $0.isDirectory==true && $0.isSymbolicLink != true } == true }) else {
+                send("diskNavigationUnavailable","");return
+            }
+            folders=saved
+        }
         let folder=folders.last
         if key=="disk" {
             send("location",folders.map{$0.lastPathComponent})
@@ -991,6 +1120,13 @@ class Controller:NSObject,NSApplicationDelegate,NSWindowDelegate,WKScriptMessage
                         self.send("diskInvalidated","Non è stato possibile creare l’indice del disco.")
                         return
                     }
+                    let route=folder?.path ?? ""
+                    if self.visitedDiskRoutes.count>=160,!self.visitedDiskRoutes.keys.contains(route),
+                       let old=self.visitedDiskRoutes.keys.first(where:{$0 != ""}) {
+                        self.visitedDiskRoutes.removeValue(forKey:old)
+                    }
+                    self.visitedDiskRoutes[route]=self.folders
+                    self.send("diskRoute",route)
                     self.catalogs[key]=rows
                     self.send(key,rows)
                 }
