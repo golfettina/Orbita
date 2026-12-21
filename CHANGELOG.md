@@ -1,6 +1,10 @@
 # Changelog
 
-## Unreleased · build 24
+## Unreleased · build 25
+
+- Local builds can check the official GitHub releases manually or in the background without enabling automatic installation.
+
+## Build 24
 
 - Added Orbita update checks to the app menu and Settings, backed by Sparkle for signed distribution builds.
 - Optional automatic installation of signed Orbita releases; Mole ships as part of Orbita.

@@ -236,9 +236,19 @@ class Controller:NSObject,NSApplicationDelegate,NSWindowDelegate,WKScriptMessage
             else {send("notice",appLanguage=="en" ? "An Orbita update check is already in progress." : "È già in corso una verifica degli aggiornamenti di Orbita.")}
             return
         }
+        guard orbitaUpdater.canDiscover else { return }
+        orbitaUpdater.checkRelease { [weak self] release in self?.showOrbitaReleaseResult(release) }
+    }
+    private func showOrbitaReleaseResult(_ release:OrbitaReleaseDiscovery) {
+        guard !applying else { return }
         let english=appLanguage=="en", alert=NSAlert()
-        alert.messageText=english ? "Orbita updates unavailable" : "Aggiornamenti di Orbita non disponibili"
-        alert.informativeText=english ? "This build does not use a configured, trusted update channel. Nothing was downloaded." : "Questa build non ha un canale di aggiornamento attendibile configurato. Non è stato scaricato nulla."
+        alert.messageText=english ? "Orbita updates" : "Aggiornamenti di Orbita"
+        switch release {
+        case .none: alert.informativeText=english ? "There are no stable Orbita releases on GitHub yet." : "Non ci sono ancora release stabili di Orbita su GitHub."
+        case .current: alert.informativeText=english ? "No newer stable release is available." : "Non è disponibile una release stabile più recente."
+        case .available(let version): alert.informativeText=english ? "Orbita "+version+" is available on GitHub. Nothing has been installed." : "Orbita "+version+" è disponibile su GitHub. Non è stato installato nulla."
+        case .failed: alert.informativeText=english ? "The check did not succeed. You can open the official release page." : "Non sono riuscito a completare il controllo. Puoi aprire la pagina delle release ufficiali."
+        }
         alert.addButton(withTitle:"OK")
         alert.addButton(withTitle:english ? "Official Releases…" : "Release ufficiali…")
         let handle: (NSApplication.ModalResponse) -> Void = { response in
@@ -374,7 +384,13 @@ class Controller:NSObject,NSApplicationDelegate,NSWindowDelegate,WKScriptMessage
         window.makeKeyAndOrderFront(nil)
         if !test {NSApp.activate(ignoringOtherApps:true)}
         orbitaUpdater.didChange={ [weak self] in self?.updateState() }
+        orbitaUpdater.showDiscoveredRelease = { [weak self] version in
+            guard let self, self.loaded, self.window.isKeyWindow, !self.applying else { return false }
+            self.send("notice",self.appLanguage=="en" ? "Orbita "+version+" is available on GitHub." : "Orbita "+version+" è disponibile su GitHub.")
+            return true
+        }
         orbitaUpdater.start()
+        orbitaUpdater.scheduleDiscovery()
         loadLocalizedPage()
         if !test {DispatchQueue.main.async{self.menuBar.configure()}}
         if !test && CommandLine.arguments.contains("--menu-placement-report") {
@@ -679,6 +695,8 @@ class Controller:NSObject,NSApplicationDelegate,NSWindowDelegate,WKScriptMessage
               if(autoCheck.checked||!autoInstall.disabled||!check.disabled)throw Error('Manual/busy state incorrect');
               receiveUpdateSettings({configured:false,canCheck:false,autoCheck:false,autoInstall:false,canAutoInstall:false,version:'24'});
               if(!autoCheck.disabled||!autoInstall.disabled||check.disabled||document.getElementById('orbitaUpdateState').hidden)throw Error('Fail-closed state incorrect');
+              receiveUpdateSettings({configured:false,discovery:true,discoveryStatus:'available',latestVersion:'0.29.0',canCheck:true,autoCheck:true,autoInstall:false,canAutoInstall:false,version:'0.25.0'});
+              if(autoCheck.disabled||!autoCheck.checked||!autoInstall.disabled||check.disabled||!document.getElementById('orbitaUpdateState').textContent.includes('0.29.0'))throw Error('Release discovery independence');
               if(dialog.innerText.includes('Mole'))throw Error('Upstream update UI remains');
               dialog.close();info();
               const owner=[...dialog.querySelectorAll('button')].find(x=>x.textContent.includes('golfettina'));

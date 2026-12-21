@@ -44,15 +44,20 @@ function renderUpdateSettings(){
  if(!autoCheck)return
  const v=updateSettingsState,en=window.orbitaLang==='en',autoInstall=document.getElementById('orbitaAutoInstall')
  autoCheck.checked=!!v.autoCheck
- autoCheck.disabled=!v.configured
+ autoCheck.disabled=!v.configured&&!v.discovery
  autoInstall.checked=!!v.autoInstall
  autoInstall.disabled=!v.configured||!v.canAutoInstall
- document.getElementById('checkOrbitaNow').disabled=!!v.configured&&!v.canCheck
+ document.getElementById('checkOrbitaNow').disabled=(!!v.configured||!!v.discovery)&&!v.canCheck
  document.getElementById('orbitaInstalledVersion').textContent=(en?'Orbita version: ':'Versione Orbita: ')+(v.version??'—')
  const state=document.getElementById('orbitaUpdateState')
  state.hidden=v.configured&&v.canCheck
+ const discovery = v.discoveryStatus==='checking'?(en?'Checking GitHub…':'Controllo GitHub…'):
+  v.discoveryStatus==='none'?(en?'No stable releases yet.':'Non ci sono ancora release stabili.'):
+  v.discoveryStatus==='current'?(en?'No newer stable release.':'Nessuna release stabile più recente.'):
+  v.discoveryStatus==='available'?(en?'Available on GitHub: ':'Disponibile su GitHub: ')+v.latestVersion:
+  v.discoveryStatus==='failed'?(en?'Could not check GitHub.':'Controllo GitHub non riuscito.'):''
  state.textContent=!v.configured
-  ?(en?'This build does not have a configured, trusted update channel.':'Questa build non ha un canale di aggiornamento attendibile configurato.')
+  ?[discovery,en?'Automatic installation requires a signed update channel.':'L’installazione automatica richiede un canale di aggiornamento firmato.'].filter(Boolean).join(' ')
   :!v.canCheck?(en?'The update checker is busy.':'Il controllo aggiornamenti è in corso.'):''
 }
 function menuBarOption(en){

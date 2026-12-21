@@ -5,7 +5,7 @@ distribution build, Orbita checks the stable releases of this repository.
 You can choose to have it check in the background and opt in separately to
 automatically download and install new Orbita releases. Sparkle normally
 installs an unattended update when the app quits, not while you use it.
-A source commit alone is not an update.
+A source commit alone is not an update. A local build without a signed feed can still check GitHub for stable release metadata on demand, or once a day while it is open if you enable background checks. It does not download the app archive or install anything.
 
 Mole comes bundled with Orbita. Only maintainers update the bundled engine,
 after reviewing upstream changes and running tests. Orbita does not download
