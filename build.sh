@@ -10,9 +10,17 @@ app="$bundle/Contents"
 sign_identity=${ORBITA_CODESIGN_IDENTITY:--}
 sparkle_archive=${ORBITA_SPARKLE_ARCHIVE:-}
 update_key=${ORBITA_UPDATE_PUBLIC_KEY:-}
+personal_update=${ORBITA_PERSONAL_UPDATE:-0}
+[[ "$personal_update" == 0 || "$personal_update" == 1 ]] || exit 1
+if [[ "$personal_update" == 1 ]]; then
+  [[ -n "$update_key" && -n "$sparkle_archive" && "$sign_identity" == "Apple Development: "* ]] || {
+    echo "Personal updates require the verified Sparkle archive, a release public key, and a local Apple Development identity." >&2
+    exit 1
+  }
+fi
 if [[ -n "$update_key" ]]; then
-  [[ -n "$sparkle_archive" && "$sign_identity" == "Developer ID Application: "* ]] || {
-    echo "Signed automatic updates require the verified Sparkle archive and a Developer ID Application identity." >&2
+  [[ -n "$sparkle_archive" && ( "$personal_update" == 1 || "$sign_identity" == "Developer ID Application: "* ) ]] || {
+    echo "Public automatic updates require the verified Sparkle archive and a Developer ID Application identity." >&2
     exit 1
   }
   python3 - "$update_key" <<'PYKEY'
@@ -25,6 +33,7 @@ fi
 swift_flags=()
 sign_options=()
 [[ "$sign_identity" == "-" ]] || sign_options=(--options runtime --timestamp)
+[[ "$personal_update" == 0 ]] || sign_options=(--options runtime --timestamp=none)
 if [[ -n "$sparkle_archive" ]]; then
   sparkle_sha=34940e60a4f8a0b1c3bcbb8a6ecc15a0708b55d0b667e9a3bfc732df354bb89e
   [[ "$(shasum -a 256 "$sparkle_archive" | awk '{print $1}')" == "$sparkle_sha" ]] || {
@@ -76,7 +85,11 @@ if [[ -n "$update_key" ]]; then
   /usr/libexec/PlistBuddy -c 'Add :SUAllowsPackageUpdates bool false' "$plist"
   /usr/libexec/PlistBuddy -c 'Add :SUEnableAutomaticChecks bool true' "$plist"
   /usr/libexec/PlistBuddy -c 'Add :SUAllowsAutomaticUpdates bool true' "$plist"
-  /usr/libexec/PlistBuddy -c 'Add :SUAutomaticallyUpdate bool false' "$plist"
+  if [[ "$personal_update" == 1 ]]; then
+    /usr/libexec/PlistBuddy -c 'Add :SUAutomaticallyUpdate bool true' "$plist"
+  else
+    /usr/libexec/PlistBuddy -c 'Add :SUAutomaticallyUpdate bool false' "$plist"
+  fi
 fi
 clang -fobjc-arc -c Sensors.m -o Sensors.o
 swiftc "$@" ${swift_flags[@]+"${swift_flags[@]}"} -module-cache-path /private/tmp/moleSwift main.swift Activity.swift Files.swift Monitor.swift DiskIndex.swift UpdateChecker.swift MenuBar.swift PageSwipe.swift Sensors.o -o "$app/MacOS/Orbita"
@@ -84,9 +97,9 @@ if test -f Orbita.icns; then cp Orbita.icns "$app/Resources/"; fi
 if [[ -n "$sparkle_archive" && "$sign_identity" != "-" ]]; then
   current="$framework/Versions/Current"
   for component in "$current/Autoupdate" "$current/Updater.app" "$current"/XPCServices/*.xpc; do
-    codesign --force --sign "$sign_identity" --options runtime --timestamp --preserve-metadata=entitlements "$component"
+    codesign --force --sign "$sign_identity" "${sign_options[@]}" --preserve-metadata=entitlements "$component"
   done
-  codesign --force --sign "$sign_identity" --options runtime --timestamp "$framework/Versions/B"
+  codesign --force --sign "$sign_identity" "${sign_options[@]}" "$framework/Versions/B"
 fi
 codesign --force --sign "$sign_identity" ${sign_options[@]+"${sign_options[@]}"} "$bundle"
 codesign --verify --deep --strict "$bundle"

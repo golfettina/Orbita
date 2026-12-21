@@ -42,3 +42,14 @@ self-updates. To prepare an updater-enabled distribution:
 The appcast is signed, and the download must pass Sparkle verification before
 extraction. The app does not download or run code from the GitHub branch.
 See the [maintainer checklist](MAINTAINERS.md) before publishing.
+
+## Personal build on the enrolled Mac
+
+The private, non-distribution profile uses `ORBITA_PERSONAL_UPDATE=1` with
+the local Apple Development signing identity and a separate Sparkle signing
+account in the macOS Keychain. It uses the official
+HTTPS appcast and keeps verification before extraction, signed feed and
+bundle identifier checks enabled. Automatic downloading/install is enabled
+initially for this profile. Never distribute this
+development-signed app as a public release. Public builds retain Developer ID
+and notarization requirements, and auto-install remains opt-in.
