@@ -179,14 +179,16 @@ function clearApps(){appsChosen.clear();extras.clear();opened.clear();appRows()}
 function removeApps(){window.webkit.messageHandlers.mac.postMessage({op:'trash',key:'apps',ids:[...appsChosen],extras:[...extras].map(t=>t.split(':').map(Number))})}
 
 const tips={'Library':'Impostazioni, cache e dati delle app','Application Support':'Dati delle app e contenuti personali','Applications':'Applicazioni installate','Downloads':'File scaricati','Caches':'Dati temporanei delle app','Containers':'Dati isolati delle app','Pictures':'Foto e librerie multimediali','Developer':'Strumenti e dati di sviluppo','Documents':'Documenti personali'}
-let diskPicked=new Set(),selecting=false
+let diskPicked=new Set(),selecting=false,diskAnchor=null,diskVisible=[]
+let diskTooltip=null,diskTooltipItem=null,diskTooltipFrame=0,diskTooltipPoint=null,diskLinked=null
 function diskView(){
- rememberOrbitaPage()
+ clearDiskHover()
  query=''
- diskPicked.clear();selecting=false
+ diskPicked.clear();selecting=false;diskAnchor=null
  const path=['Mac',...locationParts].map((p,i)=>btn(esc(p),'goDisk('+(-10-i)+')','crumb')).join(icon('arrow'))
- main.innerHTML=`<section class="sidebar"><div class="inspectorGlyph" aria-hidden="true">${icon('disk')}</div><b id="diskCount"></b><div class="modes">${btn('Cartella',"diskMode='all';drawDisk()",'')}${btn('File grandi',"diskMode='files';drawDisk()",'')}</div><div class="legend"></div><small>Clic destro per gestire un elemento</small></section>
- <div class="map"><div class="mapHead"><div class="crumbs">${path}</div><span id="diskHint"></span><button id="binPick" hidden onclick="mac('trash','disk',[...diskPicked])">Sposta nel Cestino</button><button id="pick" onclick="pickMode()">Seleziona</button>${round('find','Cerca','diskSearch()')}${round('refresh','Aggiorna',"goDisk(-3)")}</div><div class="tree"></div></div>`
+ main.innerHTML=`<section class="sidebar"><div class="inspectorGlyph" aria-hidden="true">${icon('disk')}</div><b id="diskCount"></b><div class="modes">${btn('Cartella',"diskMode='all';drawDisk()",'')}${btn('File grandi',"diskMode='files';drawDisk()",'')}</div><div class="legend" onpointermove="moveDiskTooltip(event)" onpointerleave="clearDiskHover()" onscroll="clearDiskHover()"></div><small>⇧ Intervallo · ⌘ Elementi singoli</small></section>
+ <div class="map"><div class="mapHead"><div class="diskHistoryNav"><button id="diskBack" type="button" disabled title="Cartella precedente" aria-label="Cartella precedente" onclick="moveOrbitaHistory(-1)">${icon('back')}</button><button id="diskForward" type="button" disabled title="Cartella successiva" aria-label="Cartella successiva" onclick="moveOrbitaHistory(1)">${icon('arrow')}</button></div><div class="crumbs">${path}</div><span id="diskHint"></span><span id="diskPickCount" aria-live="polite" hidden></span><button id="binPick" hidden onclick="trashDiskSelection()">Sposta nel Cestino…</button><button id="pick" aria-pressed="false" onclick="pickMode()">Seleziona</button>${round('find','Cerca','diskSearch()')}${round('refresh','Aggiorna',"goDisk(-3)")}</div><div class="tree" onpointermove="moveDiskTooltip(event)" onpointerleave="clearDiskHover()"></div></div>`
+ rememberOrbitaPage()
  drawDisk()
 }
 function diskSearch(){
@@ -194,58 +196,157 @@ function diskSearch(){
  if($('.sidebar input')){$('.sidebar input').remove();query='';drawDisk();return}
  modes.insertAdjacentHTML('afterend',searchBox('drawDisk()'));$('.sidebar input').focus()
 }
+function diskPickUI(){
+ const active=selecting||diskPicked.size>0
+ main.classList.toggle('diskPicking',active)
+ const count=$('#diskPickCount'),trash=$('#binPick'),pick=$('#pick')
+ if(!count||!trash||!pick)return
+ count.hidden=trash.hidden=diskPicked.size===0
+ count.textContent=diskPicked.size===1?'1 selezionato':diskPicked.size?diskPicked.size+' selezionati':''
+ pick.textContent=active?'Annulla':'Seleziona'
+ pick.setAttribute('aria-pressed',String(active))
+ for(const el of main.querySelectorAll('[data-file]')){
+  const picked=diskPicked.has(Number(el.dataset.file))
+  el.classList.toggle('picked',picked)
+  if(active)el.setAttribute('aria-pressed',String(picked))
+  else el.removeAttribute('aria-pressed')
+ }
+}
+function clearDiskSelection(){
+ selecting=false;diskAnchor=null;diskPicked.clear();diskPickUI()
+}
 function pickMode(){
- if(selecting&&diskPicked.size){mac('reveal','disk',[...diskPicked]);diskPicked.clear()}
- selecting=!selecting;drawDisk()
+ if(selecting||diskPicked.size){clearDiskSelection();return}
+ selecting=true;diskPickUI()
+}
+function diskContextPick(i){
+ if(pending.has('disk')||!cache.disk?.[i])return
+ if(cache.disk[i].restriction)return notify(cache.disk[i].restriction)
+ selecting=true;toggleDiskPick(i)
+}
+function toggleDiskPick(i,range=false,additive=false){
+ const r=cache.disk?.[i]
+ if(!r||pending.has('disk'))return
+ if(r.restriction)return notify(r.restriction)
+ if(range){
+  const from=diskVisible.indexOf(diskAnchor),to=diskVisible.indexOf(i)
+  if(from>=0&&to>=0){
+   if(!additive)diskPicked.clear()
+   for(const id of diskVisible.slice(Math.min(from,to),Math.max(from,to)+1))
+    if(!cache.disk[id].restriction)diskPicked.add(id)
+  }else{diskPicked.add(i);diskAnchor=i}
+ }else{
+  diskPicked.has(i)?diskPicked.delete(i):diskPicked.add(i)
+  diskAnchor=i
+ }
+ diskPickUI()
+}
+function trashDiskSelection(){
+ if(current!=='disk'||pending.has('disk')||!cache.disk)return
+ const selected=[...diskPicked].filter(i=>cache.disk[i]&&!cache.disk[i].restriction)
+ if(selected.length)mac('trash','disk',selected)
 }
 function goDisk(i){
  if(pending.has('disk'))return
  diskMode='all'
+ clearDiskHover()
  if(i===-3||!cache.disk){list('disk',true,[i]);return}
  // The native index is ready; keep the chart visible until the next level arrives.
  closeMenu()
- pending.add('disk');mac('list','disk',[i])
+ pending.add('disk');syncDiskHistoryControls();mac('list','disk',[i])
 }
-function openDisk(i){
- if(selecting){if(cache.disk[i].restriction)return notify(cache.disk[i].restriction);diskPicked.has(i)?diskPicked.delete(i):diskPicked.add(i);drawDisk();return}
- if(cache.disk[i].dir)goDisk(i);else mac('reveal','disk',[i])
+function openDisk(i,e){
+ const r=cache.disk?.[i]
+ if(!r||pending.has('disk'))return
+ if(selecting||e?.metaKey||e?.shiftKey){
+  e?.preventDefault()
+  toggleDiskPick(i,!!e?.shiftKey,!!e?.metaKey)
+  return
+ }
+ diskAnchor=i
+ if(r.dir)goDisk(i);else mac('reveal','disk',[i])
 }
 function diskHover(i){
- if(!cache.disk)return
- document.querySelectorAll('.linked').forEach(el=>el.classList.remove('linked'))
- document.querySelectorAll('[data-file="'+i+'"]').forEach(el=>el.classList.add('linked'))
+ if(!cache.disk||diskLinked===i)return
+ diskLinked=i
+ main.querySelectorAll('.linked').forEach(el=>el.classList.remove('linked'))
+ main.querySelectorAll('[data-file="'+i+'"]').forEach(el=>el.classList.add('linked'))
  const r=cache.disk[i]
- $('#diskHint').textContent=r?[r.name,tips[r.name]].filter(Boolean).join(' · '):''
+ const hint=$('#diskHint')
+ if(hint)hint.textContent=r?[r.name,tips[r.name]].filter(Boolean).join(' · '):''
+}
+function hideDiskTooltip(){
+ if(diskTooltip)diskTooltip.hidden=true
+ if(diskTooltipFrame)cancelAnimationFrame(diskTooltipFrame)
+ diskTooltipFrame=0;diskTooltipPoint=null;diskTooltipItem=null
+}
+function clearDiskHover(){
+ hideDiskTooltip()
+ diskHover(null)
+}
+function placeDiskTooltip(){
+ diskTooltipFrame=0
+ if(!diskTooltipPoint||!diskTooltip||diskTooltip.hidden)return
+ const {x,y}=diskTooltipPoint,w=diskTooltip.offsetWidth,h=diskTooltip.offsetHeight,pad=8,offset=14
+ const left=Math.max(pad,Math.min(innerWidth-w-pad,x+offset+w+pad>innerWidth?x-w-offset:x+offset))
+ const top=Math.max(pad,Math.min(innerHeight-h-pad,y+offset+h+pad>innerHeight?y-h-offset:y+offset))
+ diskTooltip.style.transform='translate3d('+left+'px,'+top+'px,0)'
+}
+function moveDiskTooltip(e){
+ const tile=e.target.closest('button[data-file]'),i=tile?Number(tile.dataset.file):null
+ const r=i===null?null:cache.disk?.[i]
+ if(!r||pending.has('disk')||dialog.open||$('.popup')){clearDiskHover();return}
+ diskHover(i)
+ if(!diskTooltip){
+  diskTooltip=document.createElement('div')
+  diskTooltip.className='diskTooltip';diskTooltip.hidden=true;diskTooltip.setAttribute('aria-hidden','true')
+  diskTooltip.append(document.createElement('strong'),document.createElement('span'));document.body.append(diskTooltip)
+ }
+ if(diskTooltipItem!==i){
+  diskTooltipItem=i
+  diskTooltip.firstElementChild.textContent=r.name
+  diskTooltip.lastElementChild.textContent=fmt(r.bytes)
+ }
+ diskTooltipPoint={x:e.clientX,y:e.clientY}
+ if(diskTooltip.hidden){diskTooltip.hidden=false;placeDiskTooltip()}
+ else if(!diskTooltipFrame)diskTooltipFrame=requestAnimationFrame(placeDiskTooltip)
 }
 function diskOptions(e,i){
  e.preventDefault()
- if(!cache.disk)return
- const r=cache.disk[i]
+ if(pending.has('disk'))return
+ const r=cache.disk?.[i]
+ if(!r)return
+ hideDiskTooltip()
  const action=(glyph,text,op)=>btn(icon(glyph)+text,"mac('"+op+"','disk',["+i+"])",op==='trash'?'danger':'')
- popup({getBoundingClientRect:()=>({left:e.clientX,right:e.clientX,bottom:e.clientY,top:e.clientY}),matches:()=>true},
+ const pickLabel=diskPicked.has(i)?'Deseleziona elemento':diskPicked.size?'Aggiungi alla selezione':'Seleziona elementi'
+ const groupAction=diskPicked.has(i)&&diskPicked.size>1?
+  btn(icon('trash')+'Sposta '+diskPicked.size+' elementi nel Cestino…','trashDiskSelection()','danger'):
+  action('trash','Sposta nel Cestino…','trash')
+ popup({getBoundingClientRect:()=>({left:e.clientX,right:e.clientX,bottom:e.clientY,top:e.clientY}),matches:()=>false},
   `<div class="contextName"><b>${esc(r.name)}</b><small>${fmt(r.bytes)} · ${r.dir?'Cartella':'File'}</small></div><hr>`+
   action('folder','Mostra nel Finder','reveal')+action('copy','Copia percorso','copy')+'<hr>'+
-  (r.restriction?'<small class="restricted">'+esc(r.restriction)+'</small>':action('trash','Sposta nel Cestino…','trash')))
+  (r.restriction?'<small class="restricted">'+esc(r.restriction)+'</small>':
+   btn(icon('check')+pickLabel,'diskContextPick('+i+')','')+groupAction))
 }
-function attributes(r){return `data-file="${r.i}" class="${diskPicked.has(r.i)?'picked':''}" onmouseenter="diskHover(${r.i})" oncontextmenu="diskOptions(event,${r.i})" onclick="openDisk(${r.i})" title="${esc(r.path)} · ${fmt(r.bytes)}"`}
+function attributes(r){return `data-file="${r.i}" class="${diskPicked.has(r.i)?'picked':''}" onmouseenter="diskHover(${r.i})" oncontextmenu="diskOptions(event,${r.i})" onclick="openDisk(${r.i},event)" aria-label="${esc(r.name)} · ${fmt(r.bytes)}"`}
 function drawDisk(){
  if(!cache.disk)return
  const list=indexed(cache.disk).filter(r=>r.name.toLowerCase().includes(query)&&(diskMode!=='files'||(!r.dir&&r.bytes>=1e8)))
  const sum=total(list),legend=$('.legend'),y=legend.scrollTop
- $('#binPick').hidden=!selecting||!diskPicked.size
- $('#pick').textContent=!selecting?'Seleziona':diskPicked.size?'Finder ('+diskPicked.size+')':'Annulla'
+ clearDiskHover()
+ diskVisible=list.map(r=>r.i)
  $('#diskCount').textContent=list.length+(list.length===1?' elemento · ':' elementi · ')+fmt(sum)
  document.querySelectorAll('.modes button').forEach((el,i)=>el.classList.toggle('on',i===(diskMode==='files'?1:0)))
  legend.innerHTML=list.map(r=>`<button ${attributes(r)}>${icon(r.dir?'folder':'box')}<span>${esc(r.name)}<small>${fmt(r.bytes)} · ${r.bytes<sum/100?'&lt;1':num(100*r.bytes/sum)}%</small></span>${r.dir?icon('arrow'):''}</button>`).join('')
  legend.scrollTop=y
  $('.tree').innerHTML=''
- if(!list.length){$('.tree').innerHTML='<div class="empty">'+(diskMode==='files'?'Nessun file da almeno 100 MB nel livello corrente.':'Nessun elemento accessibile.')+'</div>';return}
+ if(!list.length){$('.tree').innerHTML='<div class="empty">'+(diskMode==='files'?'Nessun file da almeno 100 MB nel livello corrente.':'Nessun elemento accessibile.')+'</div>';diskPickUI();return}
  let split=list.findIndex((r,i)=>i>=10||i>=4&&r.bytes<sum*.012)
  if(split<0||split===list.length-1)split=list.length
  const tiles=list.slice(0,split)
  if(split<list.length)tiles.push({name:(list.length-split)+' elementi',bytes:total(list.slice(split)),rest:true})
  drawMap(tiles,0,0,0,100,100)
- diskHover(list[0].i)
+ diskPickUI()
 }
 function drawMap(rows,start,x,y,w,h){
  if(!rows.length)return

@@ -15,7 +15,7 @@ Orbita è un’app macOS gratuita e indipendente per pulire il Mac, analizzare l
 | **Analizza** | Esplora la mappa dello spazio nelle aree selezionate del disco. |
 | **Stato** | Monitora CPU, GPU, memoria, disco, rete e processi. Batteria e temperature dipendono dall’hardware. |
 
-Scorri orizzontalmente con due dita per andare avanti o indietro tra le sezioni e le cartelle di Analizza. La freccia indica la direzione; un gesto breve si annulla.
+In Analizza, scorri orizzontalmente con due dita o usa le frecce per tornare avanti o indietro tra le cartelle. Il gesto non cambia sezione. Passa il puntatore su un elemento per vederne la dimensione. Usa ⇧-clic per un intervallo o ⌘-clic per singoli elementi, poi il menu contestuale per spostare la selezione nel Cestino dopo la conferma.
 
 ## Per iniziare
 

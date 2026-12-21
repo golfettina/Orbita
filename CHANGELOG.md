@@ -1,6 +1,12 @@
 # Changelog
 
-## Unreleased · build 22
+## Unreleased · build 23
+
+- Analyze tooltips follow the pointer across the treemap and sidebar.
+- Back and forward navigate only through Analyze folders.
+- Shift, Command, and the context menu select multiple items for one Trash review.
+
+## Build 22
 
 - Swipe with two fingers to go back or forward between sections and Analyze folders. The arrow follows the gesture; a short swipe cancels. Navigation never reverses file operations.
 

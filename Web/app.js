@@ -3,6 +3,7 @@ const paths={
 trash:'M3 6h18M9 6V3h6v3M5 6l1 14q0 1 1 1h10q1 0 1-1l1-14M10 10v7m4-7v7',
 apps:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
 close:'M6 6l12 12M6 18L18 6',
+check:'M5 12l4 4L19 6',
 copy:'M3 9h12v12H3zM9 6V3h12v12h-3',
 lock:'M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3',
 shield:'M12 2l8 3v6q0 7-8 11-8-4-8-11V5z',
@@ -57,7 +58,7 @@ function alignNav(){
 }
 window.addEventListener('resize',alignNav)
 const positions={}
-function page(k,diskDestination=null){
+function page(k){
  if(applying)return
  const changing=k!==current
  if($('.results')&&['apps','quick'].includes(view)){
@@ -67,11 +68,13 @@ function page(k,diskDestination=null){
  waitingForDisk=null
  installerOnly=false
  closeMenu();aiOnly=k==='clean'&&lastAIScope
+ if(current==='disk'&&changing){clearDiskHover();window.orbitaPageSwipe?.('cancel',0)}
  transition()
  if(view==='status')mac('stop')
  if(k==='apps')appTab=cache.apps?(resume?.appTab||'all'):'all'
  document.body.classList.remove('review')
  current=k;view=k;query='';document.body.dataset.page=k;main.className=k
+ if(changing)mac('diskSwipeScope',k==='disk'?'on':'off')
  if(k==='apps')choice=appsChosen;else choice=cleanChosen
  const nav=$('nav')
  if(!nav.children.length){
@@ -85,7 +88,6 @@ function page(k,diskDestination=null){
   el.setAttribute('aria-current',active?'page':'false')
  }
  alignNav()
- if(k!=='disk')rememberOrbitaPage()
  if(resume&&((k==='clean'&&cache.quick)||(k==='apps'&&cache.apps&&(appTab!=='residue'||cache.quick)))){
   query=resume.query
   if(k==='clean'){
@@ -93,8 +95,7 @@ function page(k,diskDestination=null){
   }else applications(appTab)
   $('.results').scrollTop=resume.y;return
  }
- if(k==='disk'&&diskDestination!==null)restoreOrbitaDisk(diskDestination)
- else if(k==='apps'||k==='disk')list(k)
+ if(k==='apps'||k==='disk')list(k)
  else if(k==='status'){mac('stats');statusPage()}
  else if(k==='clean'&&pending.has('quick'))list('quick');else hero(k)
 }
@@ -148,7 +149,8 @@ function popup(anchor,html){
  panel.onclick=closeMenu
 }
 document.addEventListener('pointerdown',e=>{if(!e.target.closest('.popup,.brand,.proc button'))closeMenu()})
-window.addEventListener('resize',closeMenu)
+window.addEventListener('resize',()=>{closeMenu();hideDiskTooltip()})
+window.addEventListener('blur',hideDiskTooltip)
 function toolsMenu(anchor){
  popup(anchor,btn('Accesso completo al disco','diskIntro()','')+'<hr>'+btn('Pulizia strumenti IA','openAIGroup()','')+btn('Pulizia profonda',"tool('clean')",'')+
  ['installer','purge','slim','uninstall'].map(k=>btn(tasks[k],"tool('"+k+"')",'')).join('')+'<hr>'+btn('Informazioni su Orbita','info()',''))
@@ -355,6 +357,7 @@ setInterval(()=>{if(view==='status'&&!frozen)mac('ps','ps')},3000)
 document.addEventListener('keydown',e=>{
  if(dialog.open||drawer.open||$('#pageGuide')?.open||applying)return
  if(e.key==='Escape'&&$('.popup')){closeMenu();return}
+ if(e.key==='Escape'&&view==='disk'&&(selecting||diskPicked.size)){clearDiskSelection();return}
  if(e.key==='Escape'&&document.body.classList.contains('review')&&cache.quick){hero('clean');return}
  if(e.metaKey&&e.key==='f'&&view==='disk'&&!$('.sidebar input')&&$('.tree'))diskSearch()
  if(e.metaKey&&e.key==='f'&&$('input[type=search]')){e.preventDefault();$('input[type=search]').select()}

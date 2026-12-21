@@ -124,6 +124,7 @@ class Controller:NSObject,NSApplicationDelegate,NSWindowDelegate,WKScriptMessage
     var diskRevision=0
     private var visitedDiskRoutes: [String:[URL]] = ["":[]]
     private var pageSwipe = PageSwipe()
+    private var diskSwipeScope = false
     private var wheelMonitor: Any?
     private var swallowSwipeMomentum = false
 
@@ -141,7 +142,7 @@ class Controller:NSObject,NSApplicationDelegate,NSWindowDelegate,WKScriptMessage
 
     private func navigateScroll(_ e: NSEvent) -> NSEvent? {
         guard e.window === window,window.isKeyWindow,window.attachedSheet==nil,
-              e.hasPreciseScrollingDeltas,loaded else { return e }
+              e.hasPreciseScrollingDeltas,loaded,diskSwipeScope else { return e }
         if e.momentumPhase != [] { return swallowSwipeMomentum ? nil : e }
         if e.phase.contains(.mayBegin) { swallowSwipeMomentum=false;return e }
         if e.phase.contains(.began) {
@@ -498,6 +499,7 @@ class Controller:NSObject,NSApplicationDelegate,NSWindowDelegate,WKScriptMessage
     }
     #if SNAPSHOT
     func runNavigationTest() {
+        window.setContentSize(NSSize(width:880,height:635))
         var g=PageSwipe()
         g.begin()
         precondition(g.move(x:6,y:18)==nil && g.move(x:110,y:2)==nil && g.end(cancelled:false)==nil)
@@ -525,12 +527,8 @@ class Controller:NSObject,NSApplicationDelegate,NSWindowDelegate,WKScriptMessage
          if(badge.classList.contains('visible'))throw Error('Stale arrow');
         }
         page('optimize');
-        window.orbitaPageSwipe('preview',0.6);window.orbitaPageSwipe('cancel',0);
-        if(current!=='optimize')throw Error('Cancelled gesture navigated');
-        gesture(-1);
-        if(current!=='clean')throw Error('Back did not navigate');
-        gesture(1);
-        if(current!=='optimize')throw Error('Forward did not navigate');
+        window.orbitaPageSwipe('preview',1.05);window.orbitaPageSwipe('finish',-1);
+        if(current!=='optimize'||document.getElementById('pageSwipeBadge').classList.contains('visible'))throw Error('Gesture escaped Analizza');
         page('disk');
         await wait(()=>!!cache.disk&&!pending.has('disk'));
         const root=cache.disk.findIndex(x=>x.dir);
@@ -554,8 +552,64 @@ class Controller:NSObject,NSApplicationDelegate,NSWindowDelegate,WKScriptMessage
         await wait(()=>orbitaDiskRoute===one&&!pending.has('disk'));
         goDisk(-10);
         await wait(()=>orbitaDiskRoute===''&&!pending.has('disk'));
-        if(orbitaHistory.target(1))throw Error('Forward branch was not cleared');
-        return 'OK · wheel thresholds, arrows, cancel, views, nested disk back/forward and branching';
+        if(orbitaHistory.target(1)!==undefined)throw Error('Forward branch was not cleared');
+        page('optimize');
+        window.orbitaPageSwipe('preview',1.05);window.orbitaPageSwipe('finish',-1);
+        if(current!=='optimize'||orbitaDiskRoute!=='')throw Error('Folder history opened another section');
+        page('disk');
+        await wait(()=>!!cache.disk&&!pending.has('disk'));
+        document.getElementById('diskBack').click();
+        await wait(()=>orbitaDiskRoute===one&&!pending.has('disk'));
+        document.getElementById('diskForward').click();
+        await wait(()=>orbitaDiskRoute===''&&!pending.has('disk'));
+        openDisk(cache.disk.findIndex(x=>x.dir));
+        await wait(()=>orbitaDiskRoute===one&&!pending.has('disk'));
+        openDisk(cache.disk.findIndex(x=>x.name==='Nested'));
+        await wait(()=>orbitaDiskRoute.endsWith('/Nested')&&!pending.has('disk'));
+        const rows=[...document.querySelectorAll('.legend button[data-file]')];
+        if(rows.length<3)throw Error('Need three fixture files');
+        const click=(row,options={})=>row.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true,...options}));
+        const item=row=>Number(row.dataset.file);
+        click(rows[0],{metaKey:true});click(rows[2],{shiftKey:true});
+        if(diskPicked.size!==3||!rows.every(r=>r.classList.contains('picked')))throw Error('Range selection');
+        if(document.querySelector('.mapHead').scrollWidth>document.querySelector('.mapHead').clientWidth+1)throw Error('Selection toolbar overflow at minimum width');
+        click(rows[1],{metaKey:true});
+        if(diskPicked.size!==2||diskPicked.has(item(rows[1])))throw Error('Command deselection');
+        rows[0].dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,clientX:240,clientY:180}));
+        const trashButton=[...document.querySelectorAll('.popup button')].find(x=>x.textContent.includes('2 elementi')||x.textContent.includes('2 items'));
+        if(!trashButton)throw Error('Missing selected-item context action');
+        trashButton.click();
+        await wait(()=>dialog.open);
+        if(dialog.querySelector('.reviewList').children.length!==2)throw Error('Wrong native trash review');
+        dialog.close();clearDiskSelection();
+        rows[1].dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,clientX:240,clientY:180}));
+        const selectButton=[...document.querySelectorAll('.popup button')].find(x=>x.textContent.includes('Seleziona elementi')||x.textContent.includes('Select items'));
+        if(!selectButton)throw Error('Missing context selection');
+        selectButton.click();click(rows[2]);
+        if(!selecting||diskPicked.size!==2)throw Error('Context selection mode');
+        clearDiskSelection();
+        const tile=document.querySelector('.tree button[data-file]');
+        if(tile.hasAttribute('title'))throw Error('Native sticky tooltip still present');
+        const move=(x,y)=>tile.dispatchEvent(new PointerEvent('pointermove',{bubbles:true,clientX:x,clientY:y}));
+        move(400,200);
+        if(diskTooltip.hidden||!diskTooltip.innerText.includes(cache.disk[item(tile)].name))throw Error('Missing item tooltip');
+        const first=diskTooltip.style.transform;
+        move(innerWidth-2,innerHeight-2);
+        await wait(()=>diskTooltip.style.transform!==first);
+        const box=diskTooltip.getBoundingClientRect();
+        if(box.left<0||box.top<0||box.right>innerWidth||box.bottom>innerHeight)throw Error('Tooltip escaped viewport');
+        document.querySelector('.tree').dispatchEvent(new PointerEvent('pointerleave'));
+        if(!diskTooltip.hidden)throw Error('Tooltip stayed after pointer left');
+        const row=rows[0];
+        if(row.hasAttribute('title'))throw Error('Native sticky tooltip still present on list');
+        row.dispatchEvent(new PointerEvent('pointermove',{bubbles:true,clientX:120,clientY:245}));
+        if(diskTooltip.hidden||!diskTooltip.innerText.includes(cache.disk[item(row)].name))throw Error('Missing list item tooltip');
+        const rowFirst=diskTooltip.style.transform;
+        row.dispatchEvent(new PointerEvent('pointermove',{bubbles:true,clientX:145,clientY:247}));
+        await wait(()=>diskTooltip.style.transform!==rowFirst);
+        document.querySelector('.legend').dispatchEvent(new PointerEvent('pointerleave'));
+        if(!diskTooltip.hidden)throw Error('List tooltip stayed after pointer left');
+        return 'OK · isolated folder history, swipe arrows, toolbar controls, range/toggle/context selection, native two-item Trash review, and tooltip tracking/clipping';
         """
         Task { @MainActor in
             do {
@@ -828,6 +882,11 @@ class Controller:NSObject,NSApplicationDelegate,NSWindowDelegate,WKScriptMessage
         if message.webView===menuBar.webView {
             if menuBar.handle(op,key) {return}
             guard ["ps","process"].contains(op),menuBar.visible else {return}
+        }
+        if op=="diskSwipeScope" {
+            diskSwipeScope=key=="on"
+            if !diskSwipeScope {pageSwipe=PageSwipe();swallowSwipeMomentum=false}
+            return
         }
         if op=="openSystemMenuBarSettings" {if !test {menuBar.openSystemMenuBarSettings()};return}
         if op=="queryMenuBarEnabled" {send("menuBarEnabled",["enabled":menuBar.enabled,"placed":menuBar.itemIsPlaced]);return}

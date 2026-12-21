@@ -15,7 +15,7 @@ Orbita is a free, independent macOS utility for cleanup, storage analysis and sy
 | **Analyze** | Browse a visual map of selected areas of your disk to see which folders take up space. |
 | **Status** | Check CPU, GPU, memory, storage, network and the busiest processes. Battery and temperatures depend on your hardware. |
 
-Swipe horizontally with two fingers to go back or forward between sections and Analyze folders. The arrow shows the direction; a short swipe cancels.
+In Analyze, swipe horizontally with two fingers or use the arrows to go back or forward through folder history. The gesture does not switch sections. Hover over an item to see its size. Shift-click selects a range, Command-click toggles individual items, and the context menu can send the selection to Trash after review.
 
 ## Get started
 

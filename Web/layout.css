@@ -124,3 +124,19 @@ dialog p{overflow-wrap:anywhere}
 .devices{max-width:48%;overflow-x:auto;scrollbar-width:none}
 .devices::-webkit-scrollbar{display:none}
 .device svg{width:15px;height:15px}
+.diskHistoryNav{display:flex;align-items:center;gap:2px;flex-shrink:0;margin-right:4px}
+.diskHistoryNav button{min-width:23px;height:24px;padding:3px;border-radius:6px}
+.diskHistoryNav button:not(:disabled):hover{background:var(--hover)}
+.diskHistoryNav button:disabled{opacity:.28;cursor:default}
+.diskHistoryNav button svg{width:13px;height:13px}
+#diskPickCount{white-space:nowrap;padding:0 6px;font-variant-numeric:tabular-nums;color:var(--muted)}
+.mapHead #binPick{white-space:nowrap;flex-shrink:0;color:var(--danger,#d76f62);padding:4px 6px}
+#pick{flex-shrink:0;white-space:nowrap}
+.legend .picked{background:var(--selected);box-shadow:inset 2px 0 var(--accent)}
+.legend .picked:after{content:'✓';font-weight:650;color:var(--accent);margin-left:auto}
+.diskTooltip{position:fixed;inset:0 auto auto 0;z-index:90;pointer-events:none;max-width:min(280px,calc(100vw - 24px));display:grid;gap:3px;padding:8px 11px;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:8px;box-shadow:0 4px 16px #0005;font-size:12px}
+.diskTooltip[hidden]{display:none}
+.diskTooltip strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:650}
+.diskTooltip span{color:var(--muted);font-size:11px;font-variant-numeric:tabular-nums}
+
+.diskPicking #diskHint{visibility:hidden;padding-left:0;min-width:0}
