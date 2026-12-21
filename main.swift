@@ -590,8 +590,15 @@ class Controller:NSObject,NSApplicationDelegate,NSWindowDelegate,WKScriptMessage
         const tile=document.querySelector('.tree button[data-file]');
         if(tile.hasAttribute('title'))throw Error('Native sticky tooltip still present');
         const move=(x,y)=>tile.dispatchEvent(new PointerEvent('pointermove',{bubbles:true,clientX:x,clientY:y}));
+        tile.style.width='200px';tile.style.height='85px';
+        if(!diskDetailsFit(tile))throw Error('Readable tile fixture unexpectedly clipped');
         move(400,200);
-        if(diskTooltip.hidden||!diskTooltip.innerText.includes(cache.disk[item(tile)].name))throw Error('Missing item tooltip');
+        if(diskTooltip&&!diskTooltip.hidden)throw Error('Visible map labels have a duplicate tooltip');
+        if(!tile.classList.contains('linked'))throw Error('Map highlight was lost');
+        tile.style.width='10px';tile.style.height='6px';
+        if(diskDetailsFit(tile))throw Error('Clipped map label reported visible');
+        move(400,200);
+        if(!diskTooltip||diskTooltip.hidden||!diskTooltip.innerText.includes(cache.disk[item(tile)].name))throw Error('Missing item tooltip');
         const first=diskTooltip.style.transform;
         move(innerWidth-2,innerHeight-2);
         await wait(()=>diskTooltip.style.transform!==first);
@@ -601,6 +608,10 @@ class Controller:NSObject,NSApplicationDelegate,NSWindowDelegate,WKScriptMessage
         if(!diskTooltip.hidden)throw Error('Tooltip stayed after pointer left');
         const row=rows[0];
         if(row.hasAttribute('title'))throw Error('Native sticky tooltip still present on list');
+        row.dispatchEvent(new PointerEvent('pointermove',{bubbles:true,clientX:120,clientY:245}));
+        if(!diskDetailsFit(row)||!diskTooltip.hidden)throw Error('Visible list labels have a duplicate tooltip');
+        const rowLabel=row.querySelector(':scope > span');
+        rowLabel.style.flex='0 0 12px';
         row.dispatchEvent(new PointerEvent('pointermove',{bubbles:true,clientX:120,clientY:245}));
         if(diskTooltip.hidden||!diskTooltip.innerText.includes(cache.disk[item(row)].name))throw Error('Missing list item tooltip');
         const rowFirst=diskTooltip.style.transform;

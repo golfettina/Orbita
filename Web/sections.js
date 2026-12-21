@@ -292,11 +292,26 @@ function placeDiskTooltip(){
  const top=Math.max(pad,Math.min(innerHeight-h-pad,y+offset+h+pad>innerHeight?y-h-offset:y+offset))
  diskTooltip.style.transform='translate3d('+left+'px,'+top+'px,0)'
 }
+// Only show the pointer label when the item cannot display all its details.
+function diskDetailsFit(tile){
+ const map=tile.parentElement.classList.contains('tree')
+ const name=tile.querySelector(map?':scope > strong':':scope > span')
+ const size=tile.querySelector(map?':scope > span':':scope > span > small')
+ if(!name||!size)return false
+ const bounds=tile.getBoundingClientRect()
+ return [name,size].every(label=>{
+  const box=label.getBoundingClientRect()
+  return box.width>0&&box.height>0&&label.scrollWidth<=label.clientWidth&&label.scrollHeight<=label.clientHeight&&
+   box.left>=bounds.left-1&&box.right<=bounds.right+1&&box.top>=bounds.top-1&&box.bottom<=bounds.bottom+1
+ })
+}
 function moveDiskTooltip(e){
  const tile=e.target.closest('button[data-file]'),i=tile?Number(tile.dataset.file):null
  const r=i===null?null:cache.disk?.[i]
  if(!r||pending.has('disk')||dialog.open||$('.popup')){clearDiskHover();return}
+ const detailsFit=diskDetailsFit(tile)
  diskHover(i)
+ if(detailsFit){hideDiskTooltip();return}
  if(!diskTooltip){
   diskTooltip=document.createElement('div')
   diskTooltip.className='diskTooltip';diskTooltip.hidden=true;diskTooltip.setAttribute('aria-hidden','true')

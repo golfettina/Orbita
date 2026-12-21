@@ -1,5 +1,9 @@
 # Updating Orbita
 
+GitHub is the source of truth for Orbita. Land and test changes in the
+repository first, then build signed releases from reviewed commits. Installed
+copies update in place via Sparkle when an eligible release is available.
+
 Use **Orbita → Check for Updates…** or **Settings → Updates**. On a
 distribution build, Orbita checks the stable releases of this repository.
 You can choose to have it check in the background and opt in separately to
