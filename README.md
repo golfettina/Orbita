@@ -41,11 +41,11 @@ Choose **Add to Menu Bar** at first launch, or enable it later in Orbita setting
 
 Start with a scan or preview. Orbita shows paths before standard cleanup and removal actions; its history records operations and can offer restoration for eligible items moved to Trash. Some advanced operations cannot be undone. Read the confirmation and back up anything important.
 
-Monitoring and file analysis run on your Mac. Full Disk Access is optional and is intended for scans that need access to protected locations. The Mole update check contacts GitHub; it does not send scan results or install anything. See [permissions and file handling](docs/SAFETY.md) and [security reporting](SECURITY.md).
+Monitoring and file analysis run on your Mac. Full Disk Access is optional and is intended for scans that need access to protected locations. The Orbita update check contacts GitHub but does not send scan results. Automatic installation is opt-in and accepts signed Orbita releases only. See [permissions and file handling](docs/SAFETY.md) and [security reporting](SECURITY.md).
 
 ## Updates
 
-Orbita’s interface and its bundled Mole components have separate version histories. In **Settings → Updates** you can check for stable Mole releases manually or let Orbita check automatically. **This checks for updates; it does not install them.** See the [current behavior and release plan](docs/UPDATES.md).
+Use **Orbita → Check for Updates…** or **Settings → Updates** to check for signed Orbita releases. You can opt in to automatic updates. Mole is updated with Orbita, not separately. Local builds without a signed release feed cannot self-update. See [Updates](docs/UPDATES.md).
 
 ## Contribute and credits
 

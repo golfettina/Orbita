@@ -1,59 +1,127 @@
 import Foundation
+#if canImport(Sparkle)
+import Sparkle
+#endif
 
-struct MoleVersion: Comparable {
-    let parts: [Int]
-    init?(_ tag:String) {
-        guard tag.range(of: #"^[vV]?[0-9]{1,6}\.[0-9]{1,6}\.[0-9]{1,6}$"#, options:.regularExpression) != nil else {return nil}
-        let parts=tag.lowercased().trimmingCharacters(in:CharacterSet(charactersIn:"v")).split(separator:".").compactMap{Int($0)}
-        guard parts.count==3 else {return nil}
-        self.parts=parts
+// The immutable app bundle is the trust root. Never read a replacement feed
+// or a signing key from preferences, the web view, or other user input.
+enum OrbitaUpdateConfiguration {
+    static func trustedFeed(in info: [String: Any]) -> URL? {
+        guard let address = info["SUFeedURL"] as? String,
+              let parts = URLComponents(string: address),
+              parts.scheme?.lowercased() == "https",
+              let host = parts.host, !host.isEmpty,
+              parts.user == nil, parts.password == nil, parts.fragment == nil,
+              let feed = parts.url,
+              let key = info["SUPublicEDKey"] as? String,
+              let decoded = Data(base64Encoded: key),
+              decoded.count == 32, decoded.contains(where: { $0 != 0 }),
+              decoded.base64EncodedString() == key else { return nil }
+        return feed
     }
-    static func < (lhs:Self,rhs:Self)->Bool {lhs.parts.lexicographicallyPrecedes(rhs.parts)}
+
+    static func installedVersion(in info: [String: Any]) -> String {
+        for key in ["CFBundleShortVersionString", "CFBundleVersion"] {
+            if let version = info[key] as? String, !version.isEmpty { return version }
+        }
+        return "—"
+    }
 }
-struct MoleRelease: Decodable {
-    let tag_name: String
-    let draft: Bool
-    let prerelease: Bool
-}
-enum UpdateOutcome: Equatable {
-    case current(String), available(String), limited, unavailable
-    var tag:String? {
-        switch self {case .current(let tag),.available(let tag):return tag;default:return nil}
+
+@MainActor
+final class OrbitaUpdater {
+    private let bundle: Bundle
+    private let disabledForTests: Bool
+    var didChange: (() -> Void)?
+    #if canImport(Sparkle)
+    private var controller: SPUStandardUpdaterController?
+    private var observers: [NSKeyValueObservation] = []
+    #endif
+
+    init(bundle: Bundle = .main, disabledForTests: Bool = false) {
+        self.bundle = bundle
+        self.disabledForTests = disabledForTests
     }
-    var key:String {
-        switch self {case .current:return "current";case .available:return "available";case .limited:return "limited";case .unavailable:return "unavailable"}
+
+    func start() {
+        #if canImport(Sparkle)
+        guard !disabledForTests, controller == nil,
+              OrbitaUpdateConfiguration.trustedFeed(in: bundle.infoDictionary ?? [:]) != nil else { return }
+        // Sparkle owns cadence, authentication, user prompts and installation.
+        // Our UI never downloads an update or executes an installer.
+        let standard = SPUStandardUpdaterController(
+            startingUpdater: true, updaterDelegate: nil, userDriverDelegate: nil)
+        controller = standard
+        let updater = standard.updater
+        observers = [
+            updater.observe(\.canCheckForUpdates, options: [.new]) { [weak self] _, _ in
+                Task { @MainActor in self?.didChange?() }
+            },
+            updater.observe(\.automaticallyChecksForUpdates, options: [.new]) { [weak self] _, _ in
+                Task { @MainActor in self?.didChange?() }
+            },
+            updater.observe(\.automaticallyDownloadsUpdates, options: [.new]) { [weak self] _, _ in
+                Task { @MainActor in self?.didChange?() }
+            }
+        ]
+        #endif
     }
-}
-enum MoleUpdates {
-    static let bundled=(Bundle.main.object(forInfoDictionaryKey:"OrbitaMoleVersion") as? String) ?? "1.77.0"
-    static let endpoint=URL(string:"https://api.github.com/repos/tw93/Mole/releases/latest")!
-    static let releasePage=URL(string:"https://github.com/tw93/Mole/releases/latest")!
-    static let allowedModes=["automatic","manual"]
-    static func isDue(last:Date?, now:Date, automatic:Bool)->Bool {
-        automatic && (last.map{now.timeIntervalSince($0)>=6*3600} ?? true)
+
+    var isConfigured: Bool {
+        #if canImport(Sparkle)
+        return controller != nil
+        #else
+        return false
+        #endif
     }
-    static func interpret(_ data:Data,status:Int,host:String?,bundled:String)->UpdateOutcome {
-        guard host=="api.github.com" else {return .unavailable}
-        if status==403 || status==429 {return .limited}
-        guard status==200,data.count<=512_000,
-              let release=try? JSONDecoder().decode(MoleRelease.self,from:data),
-              !release.draft,!release.prerelease,
-              let actual=MoleVersion(release.tag_name),let installed=MoleVersion(bundled) else {return .unavailable}
-        return actual>installed ? .available(release.tag_name) : .current(release.tag_name)
+
+    var canCheck: Bool {
+        #if canImport(Sparkle)
+        return controller?.updater.canCheckForUpdates == true
+        #else
+        return false
+        #endif
     }
-    static func check(_ received:@escaping(UpdateOutcome)->Void) {
-        let config=URLSessionConfiguration.ephemeral
-        config.timeoutIntervalForRequest=12;config.timeoutIntervalForResource=15
-        config.httpShouldSetCookies=false;config.httpCookieAcceptPolicy = .never
-        config.urlCredentialStorage=nil
-        let session=URLSession(configuration:config)
-        var req=URLRequest(url:endpoint)
-        req.setValue("application/vnd.github+json",forHTTPHeaderField:"Accept")
-        req.setValue("Orbita-Mole-Version-Check",forHTTPHeaderField:"User-Agent")
-        session.dataTask(with:req) {data,response,_ in
-            defer {session.finishTasksAndInvalidate()}
-            guard let http=response as? HTTPURLResponse else {received(.unavailable);return}
-            received(interpret(data ?? Data(),status:http.statusCode,host:http.url?.host,bundled:bundled))
-        }.resume()
+
+    func state() -> [String: Any] {
+        var result: [String: Any] = [
+            "version": OrbitaUpdateConfiguration.installedVersion(in: bundle.infoDictionary ?? [:]),
+            "configured": isConfigured, "canCheck": canCheck,
+            "autoCheck": false, "autoInstall": false, "canAutoInstall": false
+        ]
+        #if canImport(Sparkle)
+        if let updater = controller?.updater {
+            result["autoCheck"] = updater.automaticallyChecksForUpdates
+            result["autoInstall"] = updater.automaticallyChecksForUpdates && updater.automaticallyDownloadsUpdates
+            result["canAutoInstall"] = updater.automaticallyChecksForUpdates && updater.allowsAutomaticUpdates
+        }
+        #endif
+        return result
+    }
+
+    func setAutoCheck(_ enabled: Bool) {
+        #if canImport(Sparkle)
+        guard let updater = controller?.updater else { return }
+        if !enabled && updater.automaticallyDownloadsUpdates {
+            updater.automaticallyDownloadsUpdates = false
+        }
+        updater.automaticallyChecksForUpdates = enabled
+        #endif
+    }
+
+    func setAutoInstall(_ enabled: Bool) {
+        #if canImport(Sparkle)
+        guard let updater = controller?.updater, updater.automaticallyChecksForUpdates,
+              updater.allowsAutomaticUpdates else { return }
+        // Sparkle persists the user's explicit preference. No duplicated defaults.
+        updater.automaticallyDownloadsUpdates = enabled
+        #endif
+    }
+
+    func check(_ sender: Any?) {
+        #if canImport(Sparkle)
+        guard canCheck else { return }
+        controller?.checkForUpdates(sender)
+        #endif
     }
 }

@@ -1,25 +1,28 @@
 import Foundation
 @main struct UpdateCheckerTests {
-    static func main() {
-        let now=Date(timeIntervalSince1970:1_000_000)
-        precondition(MoleUpdates.isDue(last:nil,now:now,automatic:true))
-        precondition(!MoleUpdates.isDue(last:nil,now:now,automatic:false))
-        precondition(!MoleUpdates.isDue(last:now-3599,now:now,automatic:true))
-        precondition(MoleUpdates.isDue(last:now-21600,now:now,automatic:true))
-        func payload(_ tag:String,draft:Bool=false,prerelease:Bool=false)->Data {
-            (try? JSONSerialization.data(withJSONObject:["tag_name":tag,"draft":draft,"prerelease":prerelease])) ?? Data()
+    @MainActor static func main() {
+        let safeURL="https://updates.example.org/orbita/appcast.xml"
+        let publicKey=Data(repeating:1,count:32).base64EncodedString()
+        func accepts(_ url:String,_ key:String)->Bool {
+            OrbitaUpdateConfiguration.trustedFeed(in:["SUFeedURL":url,"SUPublicEDKey":key]) != nil
         }
-        func compare(_ tag:String)->UpdateOutcome {
-            MoleUpdates.interpret(payload(tag),status:200,host:"api.github.com",bundled:"1.77.0")
+        precondition(accepts(safeURL,publicKey))
+        for url in ["","appcast.xml","http://updates.example.org/appcast.xml","file:///tmp/appcast.xml","https://","https://account:password@updates.example.org/","https://updates.example.org/#fragment"] {
+            precondition(!accepts(url,publicKey),url)
         }
-        precondition(compare("V1.77.0") == .current("V1.77.0"))
-        precondition(compare("v1.100.0") == .available("v1.100.0"))
-        precondition(compare("V1.7.7") == .current("V1.7.7"))
-        precondition(compare("V1.78.0-rc.1") == .unavailable)
-        precondition(MoleUpdates.interpret(payload("V1.78.0",draft:true),status:200,host:"api.github.com",bundled:"1.77.0") == .unavailable)
-        precondition(MoleUpdates.interpret(payload("V1.78.0",prerelease:true),status:200,host:"api.github.com",bundled:"1.77.0") == .unavailable)
-        precondition(MoleUpdates.interpret(payload("V1.78.0"),status:200,host:"example.com",bundled:"1.77.0") == .unavailable)
-        precondition(MoleUpdates.interpret(Data(),status:429,host:"api.github.com",bundled:"1.77.0") == .limited)
-        print("OK · stable releases, latest vs installed, invalid tags, rate limits and automatic cadence")
+        for key in ["","invalid!"," "+publicKey,Data(repeating:0,count:32).base64EncodedString(),Data(repeating:1,count:31).base64EncodedString()] {
+            precondition(!accepts(safeURL,key),key)
+        }
+        precondition(OrbitaUpdateConfiguration.trustedFeed(in:["SUFeedURL":safeURL])==nil)
+        precondition(OrbitaUpdateConfiguration.installedVersion(in:["CFBundleShortVersionString":"1.0","CFBundleVersion":"24"])=="1.0")
+        precondition(OrbitaUpdateConfiguration.installedVersion(in:["CFBundleVersion":"24"])=="24")
+        let updater=OrbitaUpdater(disabledForTests:true)
+        updater.start()
+        updater.setAutoCheck(true)
+        updater.setAutoInstall(true)
+        precondition(!updater.isConfigured && !updater.canCheck)
+        precondition(updater.state()["autoInstall"] as? Bool == false)
+        updater.check(nil)
+        print("OK · requires HTTPS and bundled signing key; disabled updater does not start, network, or persist opt-in")
     }
 }

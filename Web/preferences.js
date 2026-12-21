@@ -15,35 +15,46 @@ function showPreferences(){
  mac('queryMenuBarEnabled')
 }
 
-let updateSettingsState={mode:'automatic',state:'idle'}
+let updateSettingsState={configured:false,canCheck:false,autoCheck:false,autoInstall:false,canAutoInstall:false}
 function updatesMarkup(en){
- const l=en?['Updates','Check for updates','Automatic','Manual','Check now','Mole releases','Checks stable Mole releases. Orbita installs no Mole files from GitHub.']:
-   ['Aggiornamenti','Controllo aggiornamenti','Automatico','Manuale','Controlla ora','Release di Mole','Controlla le release stabili di Mole. Orbita non installa file di Mole da GitHub.']
- return '<div class="updatePrefs"><h3>'+l[0]+'</h3><label class="prefRow"><div><strong>'+l[1]+'</strong><small>'+l[6]+'</small></div><select id="updateMode" aria-label="'+l[1]+'" onchange="mac(\'setUpdateMode\',this.value)"><option value="automatic">'+l[2]+'</option><option value="manual">'+l[3]+'</option></select></label>'+
- '<div class="updateStatus"><p id="moleVersions"></p><p id="moleCheckState" role="status"></p></div><div class="updateActions"><button type="button" class="secondary" id="checkMoleNow" onclick="mac(\'checkMoleUpdates\')">'+l[4]+'</button><button type="button" class="text" onclick="mac(\'openMoleReleases\')">'+l[5]+' ↗</button></div></div>'
+ const l=en?{
+  title:'Orbita updates',check:'Check for Updates…',autoCheck:'Check automatically',
+  autoCheckInfo:'Orbita checks its official update channel in the background.',
+  autoInstall:'Download and install automatically',
+  autoInstallInfo:'Optional. Verified Orbita updates are installed when the app can safely restart.'
+ }:{
+  title:'Aggiornamenti di Orbita',check:'Controlla aggiornamenti…',autoCheck:'Controlla automaticamente',
+  autoCheckInfo:'Orbita controlla il suo canale ufficiale in background.',
+  autoInstall:'Scarica e installa automaticamente',
+  autoInstallInfo:'Facoltativo. Gli aggiornamenti verificati di Orbita si installano quando l’app può riavviarsi.'
+ }
+ const setting=(id,op,title,info)=>'<label class="prefRow"><div><strong>'+title+'</strong><small>'+info+'</small></div><input id="'+id+'" type="checkbox" disabled onchange="mac(&quot;'+op+'&quot;,this.checked?&quot;on&quot;:&quot;off&quot;)"></label>'
+ return '<div class="updatePrefs"><h3>'+l.title+'</h3>'+
+ setting('orbitaAutoCheck','setOrbitaAutoCheck',l.autoCheck,l.autoCheckInfo)+
+ setting('orbitaAutoInstall','setOrbitaAutoInstall',l.autoInstall,l.autoInstallInfo)+
+ '<div class="updateStatus"><p id="orbitaInstalledVersion"></p><p id="orbitaUpdateState" role="status"></p></div>'+
+ '<div class="updateActions"><button type="button" class="secondary" id="checkOrbitaNow" onclick="mac(&quot;checkOrbitaUpdates&quot;)">'+l.check+'</button></div></div>'
 }
 function receiveUpdateSettings(value){
  updateSettingsState=value
  renderUpdateSettings()
 }
 function renderUpdateSettings(){
- const select=document.getElementById('updateMode')
- if(!select)return
- const v=updateSettingsState,en=window.orbitaLang==='en'
- select.value=v.mode==='manual'?'manual':'automatic'
- const versions=[(en?'Mole included: ':'Mole incluso: ')+(v.bundled??'—')]
- if(v.latest)versions.push((en?'Latest on GitHub: ':'Ultima su GitHub: ')+v.latest)
- document.getElementById('moleVersions').textContent=versions.join(' · ')
- const messages=en?{
-  current:'No newer stable release.',available:'New Mole release. A tested Orbita build is needed to install it.',checking:'Checking GitHub…',limited:'GitHub rate limit reached. Try again later.',unavailable:'Could not check GitHub. Try again later.',idle:'No check yet.'
- }:{
-  current:'Non ci sono release stabili più recenti.',available:'Nuova release di Mole. Per installarla serve una build di Orbita verificata.',checking:'Controllo su GitHub…',limited:'Limite di GitHub raggiunto. Riprova più tardi.',unavailable:'Controllo non riuscito. Riprova più tardi.',idle:'Nessun controllo ancora eseguito.'
- }
- const time=v.checked&&new Date(v.checked*1000)
- document.getElementById('moleCheckState').textContent=(messages[v.state]??messages.idle)+(time?' '+(en?'Last check: ':'Ultimo controllo: ')+new Intl.DateTimeFormat(en?'en-US':'it-IT',{dateStyle:'short',timeStyle:'short'}).format(time):'')
- document.getElementById('checkMoleNow').disabled=v.state==='checking'
+ const autoCheck=document.getElementById('orbitaAutoCheck')
+ if(!autoCheck)return
+ const v=updateSettingsState,en=window.orbitaLang==='en',autoInstall=document.getElementById('orbitaAutoInstall')
+ autoCheck.checked=!!v.autoCheck
+ autoCheck.disabled=!v.configured
+ autoInstall.checked=!!v.autoInstall
+ autoInstall.disabled=!v.configured||!v.canAutoInstall
+ document.getElementById('checkOrbitaNow').disabled=!!v.configured&&!v.canCheck
+ document.getElementById('orbitaInstalledVersion').textContent=(en?'Orbita version: ':'Versione Orbita: ')+(v.version??'—')
+ const state=document.getElementById('orbitaUpdateState')
+ state.hidden=v.configured&&v.canCheck
+ state.textContent=!v.configured
+  ?(en?'This build does not have a configured, trusted update channel.':'Questa build non ha un canale di aggiornamento attendibile configurato.')
+  :!v.canCheck?(en?'The update checker is busy.':'Il controllo aggiornamenti è in corso.'):''
 }
-
 function menuBarOption(en){
  const name=en?'Show in the menu bar':'Mostra nella barra dei menu'
  const help=en?'If the icon is missing, check that macOS allows Orbita in the menu bar.':'Se l’icona non compare, controlla che macOS consenta Orbita nella barra dei menu.'

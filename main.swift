@@ -223,53 +223,36 @@ class Controller:NSObject,NSApplicationDelegate,NSWindowDelegate,WKScriptMessage
         if initial && !test {defaults.set(true,forKey:"diskIntroShown")}
         send("access",["allowed":allowed,"intro":first,"path":Bundle.main.bundlePath] as Record)
     }
-    var updateTimer:Timer?
-    var updateRunning=false
-    var updateResult:UpdateOutcome?
-    var updateMode:String {
-        let saved=UserDefaults.standard.string(forKey:"OrbitaUpdateMode") ?? "automatic"
-        return MoleUpdates.allowedModes.contains(saved) ? saved : "automatic"
-    }
-    var lastUpdateAttempt:Date? { UserDefaults.standard.object(forKey:"MoleLastAttempt") as? Date }
+    lazy var orbitaUpdater = OrbitaUpdater(disabledForTests:test)
     func updateState() {
-        var state:Record=["mode":updateMode,"bundled":MoleUpdates.bundled,"state":updateRunning ? "checking" : (updateResult?.key ?? "idle")]
-        let defaults=UserDefaults.standard
-        if let latest=updateResult?.tag ?? defaults.string(forKey:"MoleLatestKnown"), MoleVersion(latest) != nil {
-            if state["state"] as? String=="idle",let actual=MoleVersion(latest),let installed=MoleVersion(MoleUpdates.bundled) {
-                state["state"]=actual>installed ? "available" : "current"
-            }
-            state["latest"]=latest
-        }
-        if let checked=defaults.object(forKey:"MoleLastSuccess") as? Date {state["checked"]=checked.timeIntervalSince1970}
+        var state=orbitaUpdater.state()
+        if applying { state["canCheck"]=false }
         send("updateState",state)
     }
-    func checkMoleUpdates(userInitiated:Bool=false) {
-        guard !test,!updateRunning,userInitiated || MoleUpdates.isDue(last:lastUpdateAttempt,now:Date(),automatic:updateMode=="automatic") else {return}
-        updateRunning=true
-        UserDefaults.standard.set(Date(),forKey:"MoleLastAttempt")
-        updateState()
-        MoleUpdates.check { [weak self] result in DispatchQueue.main.async {
-            guard let self else {return}
-            self.updateRunning=false
-            self.updateResult=result
-            if let latest=result.tag {
-                UserDefaults.standard.set(latest,forKey:"MoleLatestKnown")
-                UserDefaults.standard.set(Date(),forKey:"MoleLastSuccess")
+    @objc func checkOrbitaUpdates(_ sender:Any?) {
+        guard !test,!applying else {return}
+        if orbitaUpdater.isConfigured {
+            if orbitaUpdater.canCheck {orbitaUpdater.check(sender)}
+            else {send("notice",appLanguage=="en" ? "An Orbita update check is already in progress." : "È già in corso una verifica degli aggiornamenti di Orbita.")}
+            return
+        }
+        let english=appLanguage=="en", alert=NSAlert()
+        alert.messageText=english ? "Orbita updates unavailable" : "Aggiornamenti di Orbita non disponibili"
+        alert.informativeText=english ? "This build does not use a configured, trusted update channel. Nothing was downloaded." : "Questa build non ha un canale di aggiornamento attendibile configurato. Non è stato scaricato nulla."
+        alert.addButton(withTitle:"OK")
+        alert.addButton(withTitle:english ? "Official Releases…" : "Release ufficiali…")
+        let handle: (NSApplication.ModalResponse) -> Void = { response in
+            if response == .alertSecondButtonReturn {
+                NSWorkspace.shared.open(URL(string:"https://github.com/golfettina/Orbita/releases")!)
             }
-            if case .available(let tag)=result,userInitiated==false, self.updateMode=="automatic",
-               UserDefaults.standard.string(forKey:"MoleLastNotified") != tag {
-                UserDefaults.standard.set(tag,forKey:"MoleLastNotified")
-                let message=self.appLanguage=="en" ? "Mole "+tag+" is available. See Orbita Settings." : "Mole "+tag+" è disponibile. Vedi le Impostazioni di Orbita."
-                self.send("notice",message)
-            }
-            self.updateState()
-        }}
+        }
+        if window.isVisible && window.attachedSheet==nil {alert.beginSheetModal(for:window,completionHandler:handle)}
+        else if window.attachedSheet==nil {handle(alert.runModal())}
     }
     func applicationDidBecomeActive(_ notification:Notification) {
         let first=accessAfterMenuSettings
         accessAfterMenuSettings=false
         reportAccess(initial:first)
-        if loaded {checkMoleUpdates()}
     }
     func applicationWillTerminate(_ note:Notification) {
         if let wheelMonitor {NSEvent.removeMonitor(wheelMonitor)}
@@ -344,6 +327,8 @@ class Controller:NSObject,NSApplicationDelegate,NSWindowDelegate,WKScriptMessage
         menu.addItem(withTitle:"",action:nil,keyEquivalent:"").submenu = appMenu
         let settings=appMenu.addItem(withTitle:eng ? "Settings…" : "Impostazioni…",action:#selector(openPreferences),keyEquivalent:",")
         settings.target=self
+        let updates=appMenu.addItem(withTitle:eng ? "Check for Updates…" : "Controlla aggiornamenti…",action:#selector(checkOrbitaUpdates(_:)),keyEquivalent:"")
+        updates.target=self
         let panel=appMenu.addItem(withTitle:eng ? "Menu Bar Panel" : "Pannello barra dei menu",action:#selector(showStatsPanel),keyEquivalent:"")
         panel.target=self
         appMenu.addItem(.separator())
@@ -388,6 +373,8 @@ class Controller:NSObject,NSApplicationDelegate,NSWindowDelegate,WKScriptMessage
         configureMenus()
         window.makeKeyAndOrderFront(nil)
         if !test {NSApp.activate(ignoringOtherApps:true)}
+        orbitaUpdater.didChange={ [weak self] in self?.updateState() }
+        orbitaUpdater.start()
         loadLocalizedPage()
         if !test {DispatchQueue.main.async{self.menuBar.configure()}}
         if !test && CommandLine.arguments.contains("--menu-placement-report") {
@@ -446,10 +433,6 @@ class Controller:NSObject,NSApplicationDelegate,NSWindowDelegate,WKScriptMessage
             DispatchQueue.main.asyncAfter(deadline:.now()+0.35){[weak self] in self?.promptForMenuBarIfNeeded()}
         }
         updateState()
-        if !test && updateTimer==nil {
-            updateTimer=Timer.scheduledTimer(withTimeInterval:3600,repeats:true) { [weak self] _ in self?.checkMoleUpdates() }
-            checkMoleUpdates()
-        }
         if let page=restorePage {
             restorePage=nil
             web.evaluateJavaScript("page('"+page+"')")
@@ -682,14 +665,21 @@ class Controller:NSObject,NSApplicationDelegate,NSWindowDelegate,WKScriptMessage
         }
     }
     func snapshot(_ i:Int) {        if CommandLine.arguments.contains("--updates-ui-test") {
+                let item=NSApp.mainMenu?.items.first?.submenu?.items.first(where: {$0.action == #selector(checkOrbitaUpdates(_:))})
+            precondition(item?.title=="Controlla aggiornamenti…" && item?.target === self)
+            precondition(!orbitaUpdater.isConfigured && !orbitaUpdater.canCheck)
             let js="""
             (()=>{showPreferences();
-              const mode=document.getElementById('updateMode'),check=document.getElementById('checkMoleNow');
-              if(!mode||!check||mode.options.length!==2)throw Error('Missing update controls');
-              receiveUpdateSettings({mode:'manual',state:'checking',bundled:'1.77.0'});
-              if(mode.value!=='manual'||!check.disabled)throw Error('Manual state');
-              receiveUpdateSettings({mode:'automatic',state:'available',bundled:'1.77.0',latest:'V1.78.0'});
-              if(mode.value!=='automatic'||check.disabled||!document.getElementById('moleVersions').textContent.includes('V1.78.0'))throw Error('New version state');
+              const autoCheck=document.getElementById('orbitaAutoCheck'),autoInstall=document.getElementById('orbitaAutoInstall'),check=document.getElementById('checkOrbitaNow');
+              if(!autoCheck||!autoInstall||!check||!autoCheck.disabled||!autoInstall.disabled||check.disabled)throw Error('Missing fail-closed controls');
+              receiveUpdateSettings({configured:true,canCheck:true,autoCheck:true,autoInstall:false,canAutoInstall:true,version:'24'});
+              if(autoCheck.disabled||!autoCheck.checked||autoInstall.disabled||autoInstall.checked||check.disabled)throw Error('Expected opt-in to be available but off');
+              if(!document.getElementById('orbitaInstalledVersion').textContent.includes('24'))throw Error('Version label missing');
+              receiveUpdateSettings({configured:true,canCheck:false,autoCheck:false,autoInstall:false,canAutoInstall:false,version:'24'});
+              if(autoCheck.checked||!autoInstall.disabled||!check.disabled)throw Error('Manual/busy state incorrect');
+              receiveUpdateSettings({configured:false,canCheck:false,autoCheck:false,autoInstall:false,canAutoInstall:false,version:'24'});
+              if(!autoCheck.disabled||!autoInstall.disabled||check.disabled||document.getElementById('orbitaUpdateState').hidden)throw Error('Fail-closed state incorrect');
+              if(dialog.innerText.includes('Mole'))throw Error('Upstream update UI remains');
               dialog.close();info();
               const owner=[...dialog.querySelectorAll('button')].find(x=>x.textContent.includes('golfettina'));
               if(!owner||!owner.getAttribute('onclick').includes('openAuthorGithub'))throw Error('Missing author link');
@@ -699,7 +689,7 @@ class Controller:NSObject,NSApplicationDelegate,NSWindowDelegate,WKScriptMessage
             web.evaluateJavaScript(js) { value,error in
                 if let error {print(error);exit(1)}
                 guard value as? Bool == true else {exit(1)}
-                print("OK · update preferences, availability, and author’s profile in About")
+                print("OK · native Orbita menu, opt-in and fail-closed update preferences, and About")
                 exit(0)
             }
             return
@@ -899,20 +889,16 @@ class Controller:NSObject,NSApplicationDelegate,NSWindowDelegate,WKScriptMessage
         }
         if test && CommandLine.arguments.contains("--help-test") && op=="ps" {return}
         if op=="queryUpdateState" {updateState();return}
-        if op=="setUpdateMode" {
-            guard MoleUpdates.allowedModes.contains(key),!test else {return}
-            UserDefaults.standard.set(key,forKey:"OrbitaUpdateMode")
+        if op=="setOrbitaAutoCheck" || op=="setOrbitaAutoInstall" {
+            guard !test,!applying,["on","off"].contains(key) else {return}
+            if op=="setOrbitaAutoCheck" {orbitaUpdater.setAutoCheck(key=="on")}
+            else {orbitaUpdater.setAutoInstall(key=="on")}
             updateState()
-            if key=="automatic" {checkMoleUpdates()}
             return
         }
-        if op=="checkMoleUpdates" {checkMoleUpdates(userInitiated:true);return}
+        if op=="checkOrbitaUpdates" {checkOrbitaUpdates(nil);return}
         if op=="openAuthorGithub" {
             if !test,let url=URL(string:"https://github.com/golfettina") {NSWorkspace.shared.open(url)}
-            return
-        }
-        if op=="openMoleReleases" {
-            if !test {NSWorkspace.shared.open(MoleUpdates.releasePage)}
             return
         }
         if op=="setLanguage" {

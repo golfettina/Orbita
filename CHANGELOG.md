@@ -1,6 +1,11 @@
 # Changelog
 
-## Unreleased · build 23
+## Unreleased · build 24
+
+- Added Orbita update checks to the app menu and Settings, backed by Sparkle for signed distribution builds.
+- Optional automatic installation of signed Orbita releases; Mole ships as part of Orbita.
+
+## Build 23
 
 - Analyze tooltips follow the pointer across the treemap and sidebar.
 - Back and forward navigate only through Analyze folders.

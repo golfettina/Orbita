@@ -45,7 +45,7 @@ Scansioni e monitoraggio avvengono sul Mac. L’accesso completo al disco è fac
 
 ## Aggiornamenti
 
-Orbita e i componenti di Mole inclusi hanno versioni distinte. In **Impostazioni → Aggiornamenti** puoi verificare le release stabili di Mole automaticamente o manualmente. **Il controllo non installa aggiornamenti.** Vedi [come funziona oggi e come saranno pubblicate le release](docs/UPDATES.md).
+Usa **Orbita → Controlla aggiornamenti…** oppure **Impostazioni → Aggiornamenti**. Puoi attivare l’installazione automatica delle release firmate di Orbita. Mole si aggiorna insieme a Orbita, non separatamente. Le build locali senza un feed firmato non si aggiornano da sole. Vedi la [guida agli aggiornamenti](docs/UPDATES.md).
 
 ## Contributi e crediti
 
