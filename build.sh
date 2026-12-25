@@ -68,9 +68,9 @@ cat > "$app/Info.plist" <<PLIST
 <key>CFBundleIdentifier</key><string>local.orbita.mac</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleIconFile</key><string>Orbita</string>
-<key>CFBundleShortVersionString</key><string>0.25.0</string>
-<key>CFBundleVersion</key><string>25</string>
-<key>OrbitaMoleVersion</key><string>1.77.0</string>
+<key>CFBundleShortVersionString</key><string>0.26.0</string>
+<key>CFBundleVersion</key><string>26</string>
+<key>OrbitaMoleVersion</key><string>1.78.0</string>
 <key>NSHighResolutionCapable</key><true/>
 </dict></plist>
 PLIST

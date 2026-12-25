@@ -2,8 +2,8 @@
 
 Orbita is independently maintained by [@golfettina](https://github.com/golfettina). It uses its own name, icon and interface, and is not endorsed by Mole. Mole for Mac is a separate proprietary app.
 
-- **Mole scripts:** based on the open-source [Mole CLI at c310584d](https://github.com/tw93/Mole/tree/c310584d33a034fb3456ee48da5e4e772cc62fce) by tw93 and contributors. Orbita modifies bin/clean.sh, bin/optimize.sh, bin/slim.sh and lib/clean/project.sh for graphical previews, user permissions and selected paths (13 December 2026). All other vendored files match that revision. The source checkout retains upstream notices, license and trademark policy in Vendor/.
-- **Status monitor:** build.sh compiles the monitor from the Go source included here, verified against [Mole V1.77.0, commit 93c4541](https://github.com/tw93/Mole/tree/93c4541fecc7d2e0f1e4c590498de37b84ad42aa). Historical local preview builds used a precompiled [Mole V1.77.0](https://github.com/tw93/Mole/releases/tag/V1.77.0) monitor; that executable is not in this repository.
+- **Mole scripts:** based on the open-source [Mole CLI V1.78.0, commit 4dd5c5a](https://github.com/tw93/Mole/tree/4dd5c5a7cd04e9e3d9f1d7a4c912fc546a0b938b) by tw93 and contributors. Orbita modifies bin/clean.sh, bin/optimize.sh, bin/slim.sh and lib/clean/project.sh for graphical previews, user permissions and selected paths. All other vendored files match that revision. Upstream notices, license and trademark policy remain in Vendor/.
+- **Status monitor:** build.sh compiles the bundled Go monitor from the unmodified [Mole V1.78.0 status source](https://github.com/tw93/Mole/tree/4dd5c5a7cd04e9e3d9f1d7a4c912fc546a0b938b/cmd/status) and accompanying internal units and pinned dependencies.
 - **Sensors:** some Apple M4 sensor identifiers were checked against [Stats](https://github.com/exelban/stats).
 - **Screenshots:** captured from Orbita’s interface, using demo data in the menu. No reference project artwork is included.
 

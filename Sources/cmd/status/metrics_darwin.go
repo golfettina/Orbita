@@ -6,6 +6,8 @@ import (
 	"bytes"
 	"encoding/binary"
 	"os"
+	"runtime"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -21,6 +23,35 @@ func init() {
 	collectHostInfoFunc = collectDarwinHostInfo
 	ioCountersFunc = readDarwinNetIOCounters
 	diskPartitionsFunc = readDarwinDiskPartitions
+	readMemoryPressureLevelFunc = readDarwinMemoryPressureLevel
+	readCoreTopologyFunc = readDarwinCoreTopology
+	readOSProductVersionFunc = readDarwinOSProductVersion
+	trashCloneIdentityFunc = readDarwinTrashCloneIdentity
+}
+
+func readDarwinMemoryPressureLevel() (string, error) {
+	level, err := unix.SysctlUint32("kern.memorystatus_vm_pressure_level")
+	if err != nil {
+		return "", err
+	}
+	return strconv.FormatUint(uint64(level), 10), nil
+}
+
+func readDarwinCoreTopology() (pCores, eCores int) {
+	p, errP := unix.SysctlUint32("hw.perflevel0.logicalcpu")
+	e, errE := unix.SysctlUint32("hw.perflevel1.logicalcpu")
+	if errP != nil || errE != nil || p == 0 || e == 0 {
+		return 0, 0
+	}
+	return int(p), int(e)
+}
+
+func readDarwinOSProductVersion() (string, error) {
+	v, err := unix.Sysctl("kern.osproductversion")
+	if err != nil {
+		return "", err
+	}
+	return strings.TrimSpace(v), nil
 }
 
 type darwinStaticHostMeta struct {
@@ -44,10 +75,10 @@ var getDarwinStaticHostMeta = sync.OnceValue(func() darwinStaticHostMeta {
 	}
 })
 
-func collectDarwinHostInfo() *host.InfoStat {
+func collectDarwinHostInfo(countProcs bool) *host.InfoStat {
 	meta := getDarwinStaticHostMeta()
 	if meta.platformVersion == "" {
-		return collectGopsutilHostInfo()
+		return collectGopsutilHostInfo(countProcs)
 	}
 
 	var uptime uint64
@@ -58,7 +89,12 @@ func collectDarwinHostInfo() *host.InfoStat {
 		}
 	}
 
-	procs := countDarwinProcs()
+	// Counting copies the kernel's whole process table, about 600 KB on a
+	// Mac running 900 processes, so it runs only when the count is reported.
+	var procs uint64
+	if countProcs {
+		procs = countDarwinProcs()
+	}
 
 	return &host.InfoStat{
 		Hostname:        meta.hostname,
@@ -69,7 +105,59 @@ func collectDarwinHostInfo() *host.InfoStat {
 	}
 }
 
+var (
+	darwinProcsMu  sync.Mutex
+	darwinProcsBuf []byte
+)
+
 func countDarwinProcs() uint64 {
+	mib := [4]int32{1 /* CTL_KERN */, 14 /* KERN_PROC */, 0 /* KERN_PROC_ALL */, 0}
+	kinfoSize := unsafe.Sizeof(unix.KinfoProc{})
+
+	darwinProcsMu.Lock()
+	defer darwinProcsMu.Unlock()
+
+	for range 4 {
+		if len(darwinProcsBuf) == 0 {
+			var needed uintptr
+			// #nosec G103 -- sysctl(KERN_PROC_ALL) requires raw pointer arguments
+			_, _, errno := unix.Syscall6(
+				unix.SYS___SYSCTL,
+				uintptr(unsafe.Pointer(&mib[0])),
+				uintptr(len(mib)),
+				0,
+				uintptr(unsafe.Pointer(&needed)),
+				0,
+				0,
+			)
+			if errno != 0 || needed == 0 {
+				break
+			}
+			// Grow with slack so steady-state ticks reuse without reallocating.
+			darwinProcsBuf = make([]byte, needed+kinfoSize*32)
+		}
+
+		needed := uintptr(len(darwinProcsBuf))
+		// #nosec G103 -- sysctl(KERN_PROC_ALL) writes into the caller-owned byte buffer
+		_, _, errno := unix.Syscall6(
+			unix.SYS___SYSCTL,
+			uintptr(unsafe.Pointer(&mib[0])),
+			uintptr(len(mib)),
+			uintptr(unsafe.Pointer(&darwinProcsBuf[0])),
+			uintptr(unsafe.Pointer(&needed)),
+			0,
+			0,
+		)
+		if errno == 0 {
+			return uint64(needed / kinfoSize)
+		}
+		if errno == unix.ENOMEM {
+			darwinProcsBuf = nil
+			continue
+		}
+		break
+	}
+
 	procs, err := unix.SysctlKinfoProcSlice("kern.proc.all")
 	if err != nil {
 		return 0
@@ -236,4 +324,44 @@ func readDarwinDiskPartitions(_ bool) ([]disk.PartitionStat, error) {
 		})
 	}
 	return ret, nil
+}
+
+const (
+	trashAttrCmnextCloneID  uint32 = 0x00000100
+	trashAttrCmnextExtFlags uint32 = 0x00000200
+	trashEFSharesAllBlocks  uint64 = 0x00000040
+)
+
+type trashAttrList struct {
+	bitmapCount uint16
+	reserved    uint16
+	commonAttr  uint32
+	volAttr     uint32
+	dirAttr     uint32
+	fileAttr    uint32
+	forkAttr    uint32
+}
+
+// readDarwinTrashCloneIdentity reports an APFS file's clone id and whether it
+// still shares every block with another file, matching cmd/analyze/clone_darwin.go.
+func readDarwinTrashCloneIdentity(path string) (cloneID uint64, sharesAll bool, ok bool) {
+	p, err := unix.BytePtrFromString(path)
+	if err != nil {
+		return 0, false, false
+	}
+	list := trashAttrList{
+		bitmapCount: unix.ATTR_BIT_MAP_COUNT,
+		forkAttr:    trashAttrCmnextCloneID | trashAttrCmnextExtFlags,
+	}
+	var buf [20]byte
+	_, _, errno := unix.Syscall6(unix.SYS_GETATTRLIST, //nolint:gosec,staticcheck // x/sys has no getattrlist wrapper; KeepAlive pins buffers below
+		uintptr(unsafe.Pointer(p)), uintptr(unsafe.Pointer(&list)), //nolint:gosec // see above
+		uintptr(unsafe.Pointer(&buf[0])), uintptr(len(buf)), //nolint:gosec // see above
+		uintptr(unix.FSOPT_NOFOLLOW|unix.FSOPT_ATTR_CMN_EXTENDED), 0)
+	runtime.KeepAlive(p)
+	runtime.KeepAlive(&list)
+	if errno != 0 || binary.LittleEndian.Uint32(buf[0:4]) < uint32(len(buf)) {
+		return 0, false, false
+	}
+	return binary.LittleEndian.Uint64(buf[4:12]), binary.LittleEndian.Uint64(buf[12:20])&trashEFSharesAllBlocks != 0, true
 }

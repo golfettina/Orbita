@@ -1,0 +1,20 @@
+const assert = require('node:assert/strict')
+const fs = require('node:fs'), vm = require('node:vm')
+// Synthetic, non-personal examples of the V1.78.0 dry-run report formats.
+const noop = () => ''
+const ctx = vm.createContext({esc:String,icon:noop,btn:s=>String(s),round:noop,shortPath:String,fmt:String,projectPath:'~/project'})
+const run = s => vm.runInContext(s,ctx)
+run(fs.readFileSync('Web/reports.js','utf8'))
+run('reportShell = (key,num,label,body,actions)=>{globalThis.report={key,num,label,body,actions}};updateSlim=()=>{}')
+const show=(k,output,code=0,apps=[])=>{ctx.input={output,code,apps};run(`reportScreen(${JSON.stringify(k)},input)`);return ctx.report}
+let report=show('purge','✓ [DRY RUN] ~/project/node_modules, 8KB\nWould free approximately: 8KB | Items: 1')
+assert.match(report.body,/node_modules/); assert.equal(report.num,'8 KB'); assert.match(report.actions,/Pulisci file generati/)
+report=show('optimize','ORBITA_RESULT spotlight_orphan_rules_cleanup unchanged\nORBITA_RESULT cache_refresh applied\nORBITA_RESULT login_items_audit unavailable')
+assert.equal(report.num,'1');assert.match(report.body,/Regole di ricerca di app disinstallate/);assert.match(report.body,/Non disponibile/);assert.match(report.actions,/Applica ottimizzazioni/)
+report=show('optimize','ORBITA_RESULT spotlight_orphan_rules_cleanup failed',1)
+assert.match(report.actions,/Riprova/);assert.doesNotMatch(report.actions,/Applica/)
+report=show('clean','Example cache · 1 item 8KB dry\nPotential space: 8KB · 1 items')
+assert.equal(report.num,'8 KB');assert.match(report.actions,/Avvia pulizia profonda/);assert.match(report.body,/Example cache/)
+report=show('slim','1 app, 8KB of Intel code',0,[{path:'/Applications/Example.app',bytes:8192}])
+assert.match(report.body,/Example/);assert.match(report.actions,/Rimuovi codice Intel/)
+console.log('OK · Mole 1.78.0 report formats, selected paths, counts and fail-closed preview')

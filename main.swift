@@ -706,7 +706,7 @@ class Controller:NSObject,NSApplicationDelegate,NSWindowDelegate,WKScriptMessage
               if(autoCheck.checked||!autoInstall.disabled||!check.disabled)throw Error('Manual/busy state incorrect');
               receiveUpdateSettings({configured:false,canCheck:false,autoCheck:false,autoInstall:false,canAutoInstall:false,version:'24'});
               if(!autoCheck.disabled||!autoInstall.disabled||check.disabled||document.getElementById('orbitaUpdateState').hidden)throw Error('Fail-closed state incorrect');
-              receiveUpdateSettings({configured:false,discovery:true,discoveryStatus:'available',latestVersion:'0.29.0',canCheck:true,autoCheck:true,autoInstall:false,canAutoInstall:false,version:'0.25.0'});
+              receiveUpdateSettings({configured:false,discovery:true,discoveryStatus:'available',latestVersion:'0.29.0',canCheck:true,autoCheck:true,autoInstall:false,canAutoInstall:false,version:'0.26.0'});
               if(autoCheck.disabled||!autoCheck.checked||!autoInstall.disabled||check.disabled||!document.getElementById('orbitaUpdateState').textContent.includes('0.29.0'))throw Error('Release discovery independence');
               if(dialog.innerText.includes('Mole'))throw Error('Upstream update UI remains');
               dialog.close();info();

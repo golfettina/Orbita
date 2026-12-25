@@ -13,6 +13,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 
 	"github.com/shirou/gopsutil/v4/disk"
@@ -58,14 +59,20 @@ const (
 )
 
 func collectDisks() ([]DiskStatus, error) {
-	return collectDisksWithCorrections(true)
+	return collectDisksWithCorrections(true, nil)
+}
+
+// collectDisksWith is collectDisks for a collector, whose totals cache spares
+// diskutil on later passes.
+func collectDisksWith(totals *diskTotalCache) ([]DiskStatus, error) {
+	return collectDisksWithCorrections(true, totals)
 }
 
 func collectDisksFast() ([]DiskStatus, error) {
-	return collectDisksWithCorrections(false)
+	return collectDisksWithCorrections(false, nil)
 }
 
-func collectDisksWithCorrections(useCorrections bool) ([]DiskStatus, error) {
+func collectDisksWithCorrections(useCorrections bool, totals *diskTotalCache) ([]DiskStatus, error) {
 	partitions, err := diskPartitionsFunc(false)
 	if err != nil {
 		return nil, err
@@ -100,7 +107,7 @@ func collectDisksWithCorrections(useCorrections bool) ([]DiskStatus, error) {
 			// both read the same `diskutil info -plist` document, so one bounded
 			// probe per mount serves both instead of spawning diskutil twice.
 			plistProbe = newDiskPlistProbe(part.Mountpoint)
-			total = correctDiskTotalBytesWithProbe(total, plistProbe)
+			total = totals.correctTotal(diskTotalKey{part.Device, part.Mountpoint, total}, plistProbe)
 		}
 		// Skip <1GB volumes.
 		if total < 1<<30 {
@@ -204,13 +211,30 @@ var (
 
 	// Trash size cache. ~/.Trash can contain deep trees, and status refreshes
 	// every second; a short cache prevents repeated WalkDir work without
-	// hiding changes for long.
-	trashSizeCacheMu      sync.Mutex
-	trashSizeCachedAt     time.Time
-	trashSizeCachedValue  uint64
-	trashSizeCachedApprox bool
-	trashSizeCacheTTL     = 5 * time.Second
+	// hiding changes for long. When a scan hits the timeout or cannot read the
+	// whole tree (approx == true), back off while ~/.Trash's mtime is unchanged
+	// so slow disks do not spend 2s every 5s re-walking the same tree.
+	trashSizeCacheMu         sync.Mutex
+	trashSizeCachedAt        time.Time
+	trashSizeCachedValue     uint64
+	trashSizeCachedApprox    bool
+	trashSizeCachedModTime   time.Time
+	trashSizeCachedHasMod    bool
+	trashSizeInFlight        *trashSizeFlight
+	trashSizeCacheTTL        = 5 * time.Second
+	trashSizeApproxBackoff   = 30 * time.Second
+	trashSizeNowFunc         = time.Now
+	trashSizeStatModTimeFunc = trashDirModTime
+	scanTrashSizeFunc        = scanTrashSize
+	trashFileDeviceFunc      = defaultTrashFileDevice
+	trashCloneIdentityFunc   = func(string) (uint64, bool, bool) { return 0, false, false }
 )
+
+type trashSizeFlight struct {
+	done   chan struct{}
+	value  uint64
+	approx bool
+}
 
 func annotateDiskMetadata(disks []DiskStatus) {
 	annotateDiskMetadataWithProbes(disks, nil)
@@ -361,6 +385,7 @@ func diskMetadataFromPlistProbe(probe *diskPlistProbe) (diskMetadata, bool) {
 type diskPlistProbe struct {
 	mountpoint string
 	once       sync.Once
+	ran        bool
 	raw        string
 	err        error
 }
@@ -376,6 +401,7 @@ func (p *diskPlistProbe) output() (string, error) {
 		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 		defer cancel()
 		p.raw, p.err = runCmd(ctx, "diskutil", "info", "-plist", p.mountpoint)
+		p.ran = true
 	})
 	return p.raw, p.err
 }
@@ -414,6 +440,49 @@ func rawDiskUsage(goos string, usage *disk.UsageStat) (used uint64, usedPercent 
 	}
 	used = usage.Total - usage.Free
 	return used, float64(used) / float64(usage.Total) * 100.0
+}
+
+// diskTotalCache keeps each volume's corrected total between full passes.
+// diskutil reports the size of a volume's partition or APFS container, which
+// changes only when that is resized, and resizing changes the statfs total in
+// the key too. Without it every full pass ran `diskutil info -plist /`, about
+// 150 ms of CPU, to confirm a number that had not moved; the probe now runs
+// only when the metadata cache or a container-free fallback needs it.
+type diskTotalCache struct {
+	mu      sync.Mutex
+	entries map[diskTotalKey]uint64
+}
+
+type diskTotalKey struct {
+	device     string
+	mountpoint string
+	rawTotal   uint64
+}
+
+// diskTotalCacheLimit bounds the volumes remembered; past it the cache starts
+// over, which costs one diskutil read per mounted volume.
+const diskTotalCacheLimit = 64
+
+// correctTotal is correctDiskTotalBytesWithProbe, remembered per key. A total
+// is remembered only once diskutil answered, so a failed probe is retried on
+// the next pass as before. A nil cache remembers nothing.
+func (c *diskTotalCache) correctTotal(key diskTotalKey, probe *diskPlistProbe) uint64 {
+	if c == nil {
+		return correctDiskTotalBytesWithProbe(key.rawTotal, probe)
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if total, ok := c.entries[key]; ok {
+		return total
+	}
+	total := correctDiskTotalBytesWithProbe(key.rawTotal, probe)
+	if probe.ran && probe.err == nil {
+		if c.entries == nil || len(c.entries) >= diskTotalCacheLimit {
+			c.entries = make(map[diskTotalKey]uint64)
+		}
+		c.entries[key] = total
+	}
+	return total
 }
 
 // correctDiskTotalBytesWithProbe uses diskutil's plist output when macOS
@@ -658,23 +727,138 @@ func counterDelta(current, previous uint64) uint64 {
 // could not be read).
 func collectTrashSize() (uint64, bool) {
 	trashSizeCacheMu.Lock()
-	if !trashSizeCachedAt.IsZero() && time.Since(trashSizeCachedAt) < trashSizeCacheTTL {
-		value := trashSizeCachedValue
-		approx := trashSizeCachedApprox
-		trashSizeCacheMu.Unlock()
-		return value, approx
+	now := trashSizeNowFunc()
+	if !trashSizeCachedAt.IsZero() {
+		age := now.Sub(trashSizeCachedAt)
+		if age < trashSizeCacheTTL {
+			value := trashSizeCachedValue
+			approx := trashSizeCachedApprox
+			trashSizeCacheMu.Unlock()
+			return value, approx
+		}
+		if trashSizeCachedApprox && trashSizeCachedHasMod && age < trashSizeApproxBackoff {
+			value := trashSizeCachedValue
+			approx := trashSizeCachedApprox
+			cachedMod := trashSizeCachedModTime
+			trashSizeCacheMu.Unlock()
+
+			if modTime, ok := trashSizeStatModTimeFunc(); ok && modTime.Equal(cachedMod) {
+				return value, approx
+			}
+
+			trashSizeCacheMu.Lock()
+			now = trashSizeNowFunc()
+			if !trashSizeCachedAt.IsZero() && now.Sub(trashSizeCachedAt) < trashSizeCacheTTL {
+				value := trashSizeCachedValue
+				approx := trashSizeCachedApprox
+				trashSizeCacheMu.Unlock()
+				return value, approx
+			}
+		}
 	}
+	if trashSizeInFlight != nil {
+		flight := trashSizeInFlight
+		trashSizeCacheMu.Unlock()
+		<-flight.done
+		return flight.value, flight.approx
+	}
+	flight := &trashSizeFlight{done: make(chan struct{})}
+	trashSizeInFlight = flight
 	trashSizeCacheMu.Unlock()
 
-	total, approx := scanTrashSize()
+	modBefore, hasModBefore := trashSizeStatModTimeFunc()
+	total, approx := scanTrashSizeFunc()
+	modAfter, hasModAfter := trashSizeStatModTimeFunc()
+	hasMod := hasModBefore && hasModAfter && modBefore.Equal(modAfter)
 
 	trashSizeCacheMu.Lock()
 	trashSizeCachedValue = total
 	trashSizeCachedApprox = approx
-	trashSizeCachedAt = time.Now()
+	trashSizeCachedAt = trashSizeNowFunc()
+	trashSizeCachedModTime = modBefore
+	trashSizeCachedHasMod = hasMod
+	flight.value = total
+	flight.approx = approx
+	trashSizeInFlight = nil
+	close(flight.done)
 	trashSizeCacheMu.Unlock()
 
 	return total, approx
+}
+
+func trashDirModTime() (time.Time, bool) {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return time.Time{}, false
+	}
+	info, err := os.Stat(filepath.Join(home, ".Trash"))
+	if err != nil {
+		return time.Time{}, false
+	}
+	return info.ModTime(), true
+}
+
+type trashInodeKey struct {
+	dev uint64
+	ino uint64
+}
+
+type trashCloneKey struct {
+	dev uint64
+	id  uint64
+}
+
+func defaultTrashFileDevice(_ string, info fs.FileInfo) (uint64, bool) {
+	st, ok := info.Sys().(*syscall.Stat_t)
+	if !ok {
+		return 0, false
+	}
+	return uint64(st.Dev), true
+}
+
+func trashActualFileSize(info fs.FileInfo) uint64 {
+	logical := info.Size()
+	if logical <= 0 {
+		return 0
+	}
+	st, ok := info.Sys().(*syscall.Stat_t)
+	if !ok {
+		return uint64(logical)
+	}
+	if st.Blocks <= 0 {
+		return 0
+	}
+	allocated := st.Blocks * 512
+	if allocated < logical {
+		return uint64(allocated)
+	}
+	return uint64(logical)
+}
+
+func countableTrashFileSize(path string, info fs.FileInfo, seenInodes map[trashInodeKey]struct{}, seenClones map[trashCloneKey]struct{}) uint64 {
+	size := trashActualFileSize(info)
+	st, ok := info.Sys().(*syscall.Stat_t)
+	if !ok {
+		return size
+	}
+	if st.Nlink > 1 {
+		key := trashInodeKey{dev: uint64(st.Dev), ino: uint64(st.Ino)}
+		if _, exists := seenInodes[key]; exists {
+			return 0
+		}
+		seenInodes[key] = struct{}{}
+	}
+	if size == 0 {
+		return 0
+	}
+	if cloneID, sharesAll, known := trashCloneIdentityFunc(path); known && sharesAll {
+		key := trashCloneKey{dev: uint64(st.Dev), id: cloneID}
+		if _, exists := seenClones[key]; exists {
+			return 0
+		}
+		seenClones[key] = struct{}{}
+	}
+	return size
 }
 
 func scanTrashSize() (uint64, bool) {
@@ -687,6 +871,15 @@ func scanTrashSize() (uint64, bool) {
 	var total uint64
 	var incomplete bool
 	trashPath := filepath.Join(home, ".Trash")
+	var rootDev uint64
+	var hasRootDev bool
+	if rootInfo, err := os.Lstat(trashPath); err == nil {
+		rootDev, hasRootDev = trashFileDeviceFunc(trashPath, rootInfo)
+	} else if errors.Is(err, fs.ErrNotExist) {
+		return 0, false
+	}
+	seenInodes := make(map[trashInodeKey]struct{})
+	seenClones := make(map[trashCloneKey]struct{})
 	_ = filepath.WalkDir(trashPath, func(path string, d fs.DirEntry, err error) error {
 		if ctx.Err() != nil {
 			return fs.SkipAll
@@ -702,13 +895,27 @@ func scanTrashSize() (uint64, bool) {
 		if d.Type()&fs.ModeSymlink != 0 {
 			return nil
 		}
-		if !d.IsDir() {
-			if info, err := d.Info(); err == nil {
-				total += uint64(info.Size())
-			} else {
-				incomplete = true
+		if d.IsDir() {
+			if path != trashPath && hasRootDev {
+				if info, err := d.Info(); err == nil {
+					if dev, ok := trashFileDeviceFunc(path, info); ok && dev != rootDev {
+						return filepath.SkipDir
+					}
+				}
+			}
+			return nil
+		}
+		info, err := d.Info()
+		if err != nil {
+			incomplete = true
+			return nil
+		}
+		if hasRootDev {
+			if dev, ok := trashFileDeviceFunc(path, info); ok && dev != rootDev {
+				return nil
 			}
 		}
+		total += countableTrashFileSize(path, info, seenInodes, seenClones)
 		return nil
 	})
 	return total, incomplete || ctx.Err() != nil

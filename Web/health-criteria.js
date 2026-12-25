@@ -1,4 +1,4 @@
-// Explanatory reconstruction of Mole status 1.77.0. The official score is
+// Explanatory reconstruction of Mole status 1.78.0. The official score is
 // always the value from status-go, never this reconstruction.
 function healthBreakdown(raw,official){
  if(!raw||!Number.isInteger(official))return null

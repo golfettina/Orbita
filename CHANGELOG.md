@@ -1,6 +1,10 @@
 # Changelog
 
-## Unreleased · build 25
+## Unreleased · build 26
+
+- Updated bundled Mole CLI and status monitor to V1.78.0 (Attentive), retaining Orbita’s GUI-specific preview and selection safeguards.
+
+## Build 25
 
 - Local builds can check the official GitHub releases manually or in the background without enabling automatic installation.
 

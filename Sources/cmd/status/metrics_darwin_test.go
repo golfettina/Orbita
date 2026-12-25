@@ -3,14 +3,19 @@
 package main
 
 import (
+	"crypto/rand"
+	"errors"
+	"os"
+	"path/filepath"
 	"testing"
 
 	gopsutilnet "github.com/shirou/gopsutil/v4/net"
+	"golang.org/x/sys/unix"
 )
 
 func TestDarwinHostInfoParity(t *testing.T) {
-	got := collectDarwinHostInfo()
-	ref := collectGopsutilHostInfo()
+	got := collectDarwinHostInfo(true)
+	ref := collectGopsutilHostInfo(true)
 
 	if got.Hostname != ref.Hostname {
 		t.Fatalf("Hostname = %q, want %q", got.Hostname, ref.Hostname)
@@ -31,6 +36,9 @@ func TestDarwinHostInfoParity(t *testing.T) {
 	procDiff := int64(got.Procs) - int64(ref.Procs)
 	if procDiff < -3 || procDiff > 3 {
 		t.Fatalf("Procs = %d, want within 3 of %d", got.Procs, ref.Procs)
+	}
+	if skipped := collectDarwinHostInfo(false); skipped.Procs != 0 || skipped.Hostname != got.Hostname {
+		t.Fatalf("countProcs=false: Procs = %d, Hostname = %q; want 0 and %q", skipped.Procs, skipped.Hostname, got.Hostname)
 	}
 }
 
@@ -107,5 +115,72 @@ func TestDarwinDiskPartitionsIncludesRoot(t *testing.T) {
 	}
 	if !foundRoot {
 		t.Fatalf("root mount not found in %+v", parts)
+	}
+}
+
+func BenchmarkCountDarwinProcs(b *testing.B) {
+	b.ReportAllocs()
+	for b.Loop() {
+		if n := countDarwinProcs(); n == 0 {
+			b.Fatal("expected non-zero Darwin process count")
+		}
+	}
+}
+
+func TestScanTrashSizeCountsAPFSClonesOnce(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	trash := filepath.Join(home, ".Trash")
+	for _, sub := range []string{"a", "b", "c"} {
+		if err := os.MkdirAll(filepath.Join(trash, sub), 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	const unit = 1 << 20
+	orig := filepath.Join(trash, "a", "orig.bin")
+	clone1 := filepath.Join(trash, "b", "clone1.bin")
+	clone2 := filepath.Join(trash, "b", "clone2.bin")
+	edited := filepath.Join(trash, "c", "edited.bin")
+	plain := filepath.Join(trash, "c", "plain.bin")
+
+	for _, p := range []string{orig, plain} {
+		data := make([]byte, unit)
+		if _, err := rand.Read(data); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, data, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, dst := range []string{clone1, clone2, edited} {
+		if err := unix.Clonefile(orig, dst, 0); err != nil {
+			if errors.Is(err, unix.ENOTSUP) || errors.Is(err, unix.EXDEV) {
+				t.Skipf("volume does not support APFS clones: %v", err)
+			}
+			t.Fatalf("clonefile %s: %v", dst, err)
+		}
+	}
+	rw, err := os.OpenFile(edited, os.O_RDWR, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := rw.WriteAt([]byte{0xAA}, 100); err != nil {
+		_ = rw.Close()
+		t.Fatal(err)
+	}
+	if err := rw.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	size, approx := scanTrashSize()
+	if approx {
+		t.Fatalf("scanTrashSize() approx = true, want false")
+	}
+	// orig + clone1 + clone2 share all blocks (counted once); edited owns blocks
+	// and counts in full alongside plain.
+	const want = uint64(3 * unit)
+	if size != want {
+		t.Fatalf("scanTrashSize() = %d, want %d (shared APFS clones counted once)", size, want)
 	}
 }

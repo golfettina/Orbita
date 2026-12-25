@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -12,7 +13,6 @@ import (
 
 	"github.com/shirou/gopsutil/v4/disk"
 	"github.com/shirou/gopsutil/v4/host"
-	"github.com/shirou/gopsutil/v4/net"
 )
 
 // RingBuffer is a fixed-size circular buffer for float64 values.
@@ -246,7 +246,7 @@ type Collector struct {
 	lastBT   []BluetoothDevice
 
 	// Fast metrics (1s).
-	prevNet             map[string]net.IOCountersStat
+	prevNet             map[string]networkSample
 	lastNetAt           time.Time
 	rxHistoryBuf        *RingBuffer
 	txHistoryBuf        *RingBuffer
@@ -269,6 +269,7 @@ type Collector struct {
 	hasProcessData    bool
 	readDesktopPower  func() float64
 	skipTUIUnused     bool
+	diskTotals        diskTotalCache
 }
 
 type collectedMetrics struct {
@@ -321,7 +322,7 @@ type processEnrichment struct {
 
 func NewCollector(options ProcessWatchOptions) *Collector {
 	c := &Collector{
-		prevNet:        make(map[string]net.IOCountersStat),
+		prevNet:        make(map[string]networkSample),
 		rxHistoryBuf:   NewRingBuffer(NetworkHistorySize),
 		txHistoryBuf:   NewRingBuffer(NetworkHistorySize),
 		cachedNetIPs:   make(map[string]string),
@@ -336,7 +337,9 @@ func NewCollector(options ProcessWatchOptions) *Collector {
 
 var collectHostInfoFunc = collectGopsutilHostInfo
 
-func collectGopsutilHostInfo() *host.InfoStat {
+// The countProcs argument lets a platform skip its process count; gopsutil
+// always counts.
+func collectGopsutilHostInfo(bool) *host.InfoStat {
 	hostInfo, _ := host.Info()
 	if hostInfo == nil {
 		hostInfo = &host.InfoStat{}
@@ -344,8 +347,10 @@ func collectGopsutilHostInfo() *host.InfoStat {
 	return hostInfo
 }
 
-func collectHostInfo() *host.InfoStat {
-	if info := collectHostInfoFunc(); info != nil {
+// collectHostInfo reads host metadata. The process count is the costly part
+// on darwin and only JSON and NDJSON report it, so the TUI skips it.
+func (c *Collector) collectHostInfo() *host.InfoStat {
+	if info := collectHostInfoFunc(!c.skipTUIUnused); info != nil {
 		return info
 	}
 	return &host.InfoStat{}
@@ -398,7 +403,7 @@ func (c *Collector) CollectProcesses() (MetricsSnapshot, error) {
 
 func (c *Collector) collectFast(includeProcesses bool) (MetricsSnapshot, error) {
 	now := time.Now()
-	hostInfo := collectHostInfo()
+	hostInfo := c.collectHostInfo()
 	var collected collectedMetrics
 
 	tasks := []func() error{
@@ -409,7 +414,7 @@ func (c *Collector) collectFast(includeProcesses bool) (MetricsSnapshot, error) 
 		func() (err error) { collected.netStats = c.collectNetwork(now); return nil },
 	}
 	if includeProcesses {
-		tasks = append(tasks, func() error { return collectProcessesInto(&collected) })
+		tasks = append(tasks, func() error { return collectProcessesInto(&collected, c.processNameNeeds()) })
 	}
 
 	mergeErr := collectConcurrently(tasks...)
@@ -433,7 +438,7 @@ var (
 
 func (c *Collector) collectFull() (MetricsSnapshot, error) {
 	now := time.Now()
-	hostInfo := collectHostInfo()
+	hostInfo := c.collectHostInfo()
 	var collected collectedMetrics
 	// Each task owns its enrichment fields. If it returns an error or panics,
 	// keep that group's previous values; publish after all tasks finish.
@@ -451,8 +456,30 @@ func (c *Collector) collectFull() (MetricsSnapshot, error) {
 	}
 
 	// Share one AppleSmartBattery ioreg read across the concurrent battery
-	// and thermal collectors in this sweep.
+	// and thermal collectors in this sweep, one SPDisplaysDataType read across
+	// GPU and hardware (the critical-path profiler call), and batch the faster
+	// hardware/power/bluetooth types into a single parallel subprocess so they
+	// finish behind SPDisplaysDataType without spawning three extra processes.
 	sb := &smartBatteryReader{}
+	dp := &displaysProfilerReader{}
+	needHW := !c.hasStatic || now.Sub(c.lastHWAt) > 10*time.Minute
+	needBT := !c.skipTUIUnused && (now.Sub(c.lastBTAt) > 30*time.Second || len(c.lastBT) == 0)
+	var fastTypes []string
+	if runtime.GOOS == "darwin" {
+		if needHW {
+			fastTypes = append(fastTypes, "SPHardwareDataType")
+		}
+		if powerJSONCacheExpired(now) {
+			fastTypes = append(fastTypes, "SPPowerDataType")
+		}
+		if needBT {
+			fastTypes = append(fastTypes, "SPBluetoothDataType")
+		}
+	}
+	var fastProfiler *displaysProfilerReader
+	if len(fastTypes) > 0 {
+		fastProfiler = &displaysProfilerReader{dataTypes: fastTypes}
+	}
 
 	// Launch independent collection tasks.
 	tasks := []func() error{
@@ -466,7 +493,7 @@ func (c *Collector) collectFull() (MetricsSnapshot, error) {
 			return
 		},
 		func() (err error) {
-			collected.diskStats, err = collectDisks()
+			collected.diskStats, err = collectDisksWith(&c.diskTotals)
 			if err == nil {
 				next.disks = slices.Clone(collected.diskStats)
 				next.hasDisks = true
@@ -482,25 +509,25 @@ func (c *Collector) collectFull() (MetricsSnapshot, error) {
 			return nil
 		},
 		func() error {
-			collected.batteryStats, _ = collectBatteriesWith(sb)
+			collected.batteryStats, _ = collectBatteriesWithProfiler(sb, fastProfiler)
 			next.batteries = slices.Clone(collected.batteryStats)
 			return nil
 		},
 		func() error {
-			collected.thermalStats = collectThermalWith(sb)
+			collected.thermalStats = collectThermalWithProfiler(sb, fastProfiler)
 			next.thermal = collected.thermalStats
 			return nil
 		},
 		// Sensors disabled - CPU temp already shown in CPU card
 		// collect(func() (err error) { sensorStats, _ = collectSensors(); return nil })
 		func() (err error) {
-			collected.gpuStats, err = c.collectGPU(now)
+			collected.gpuStats, err = c.collectGPUWith(now, dp)
 			if err == nil {
 				next.gpu = slices.Clone(collected.gpuStats)
 			}
 			return
 		},
-		func() error { return collectProcessesInto(&collected) },
+		func() error { return collectProcessesInto(&collected, c.processNameNeeds()) },
 	}
 	if !c.skipTUIUnused {
 		tasks = append(tasks,
@@ -511,8 +538,8 @@ func (c *Collector) collectFull() (MetricsSnapshot, error) {
 			},
 			func() (err error) {
 				// Bluetooth is slow; cache for 30s.
-				if now.Sub(c.lastBTAt) > 30*time.Second || len(c.lastBT) == 0 {
-					collected.btStats = c.collectBluetooth(now)
+				if needBT {
+					collected.btStats = c.collectBluetoothWith(now, fastProfiler)
 					c.lastBT = collected.btStats
 					c.lastBTAt = now
 				} else {
@@ -527,9 +554,9 @@ func (c *Collector) collectFull() (MetricsSnapshot, error) {
 	// minutes. Its subprocesses join the burst instead of running after it.
 	var hwStatic HardwareInfo
 	hwDone := false
-	if !c.hasStatic || now.Sub(c.lastHWAt) > 10*time.Minute {
+	if needHW {
 		tasks = append(tasks, func() error {
-			hwStatic = collectHardwareStatic()
+			hwStatic = collectHardwareStaticWithProfilers(dp, fastProfiler)
 			hwDone = true
 			return nil
 		})
@@ -552,8 +579,16 @@ func (c *Collector) collectFull() (MetricsSnapshot, error) {
 	return snapshot, mergeErr
 }
 
-func collectProcessesInto(collected *collectedMetrics) error {
-	sample, err := collectProcessesFunc()
+func (c *Collector) processNameNeeds() processNameNeeds {
+	return processNameNeeds{
+		top:            topProcessLimit,
+		watch:          c.processWatch.Enabled,
+		watchThreshold: c.processWatch.CPUThreshold,
+	}
+}
+
+func collectProcessesInto(collected *collectedMetrics, needs processNameNeeds) error {
+	sample, err := collectProcessesFunc(needs)
 	if err != nil {
 		return err
 	}
@@ -582,7 +617,7 @@ func (c *Collector) snapshotFromMetrics(now time.Time, hostInfo *host.InfoStat, 
 	var zombieParents []ZombieParent
 	var zombieParentsComplete *bool
 	if collected.hasProcesses {
-		topProcs = topProcesses(collected.allProcs, 5)
+		topProcs = topProcesses(collected.allProcs, topProcessLimit)
 		processTime := now
 		stale := false
 		processCollectedAt = &processTime
@@ -747,7 +782,11 @@ func (e processEnrichment) apply(snapshot *MetricsSnapshot) {
 
 var runCmd = func(ctx context.Context, name string, args ...string) (string, error) {
 	cmd := exec.CommandContext(ctx, name, args...)
-	cmd.Env = cLocaleEnv()
+	if name == "ps" {
+		cmd.Env = psLocaleEnv()
+	} else {
+		cmd.Env = cLocaleEnv()
+	}
 	output, err := cmd.Output()
 	if err != nil {
 		return "", err
@@ -755,11 +794,24 @@ var runCmd = func(ctx context.Context, name string, args ...string) (string, err
 	return string(output), nil
 }
 
-// cLocaleEnv forces the C locale on every metric subprocess. ps and uptime
+// cLocaleEnv forces the C locale on metric subprocesses other than ps. ps and uptime
 // localize their decimal separator, so under ru_RU.UTF-8 they emit "8,0" and
 // every strconv.ParseFloat in the collectors fails (#1267). The shell commands
 // in bin/ already export LC_ALL=C; status-go is exec'd directly and did not.
 func cLocaleEnv() []string {
+	return append(environWithoutLocale(), "LC_ALL=C")
+}
+
+// psLocaleEnv sets only LC_CTYPE, to UTF-8, so ps prints a process name such
+// as "睡眠" as it is rather than vis-encoded ("M-gM^]M-!..."), as it does in
+// the C locale. Every other category stays C because none is set, which keeps
+// the decimal point that #1267 needs. ps falls back to vis-encoding whenever
+// another category is set too, even LC_NUMERIC=C, so none is.
+func psLocaleEnv() []string {
+	return append(environWithoutLocale(), "LC_CTYPE=UTF-8")
+}
+
+func environWithoutLocale() []string {
 	env := os.Environ()
 	filtered := make([]string, 0, len(env)+1)
 	for _, kv := range env {
@@ -769,7 +821,7 @@ func cLocaleEnv() []string {
 		}
 		filtered = append(filtered, kv)
 	}
-	return append(filtered, "LC_ALL=C")
+	return filtered
 }
 
 var commandExists = func(name string) bool {

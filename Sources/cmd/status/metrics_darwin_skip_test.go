@@ -10,11 +10,13 @@ import (
 	"testing"
 
 	"github.com/shirou/gopsutil/v4/disk"
+	"github.com/shirou/gopsutil/v4/host"
 	gopsutilnet "github.com/shirou/gopsutil/v4/net"
 )
 
 func TestSkipTUIUnusedDoesNotAlterJSON(t *testing.T) {
 	origRunCmd := runCmd
+	origOSVer := readOSProductVersionFunc
 	origCommandExists := commandExists
 	origPartitions := diskPartitionsFunc
 	origUsage := diskUsageFunc
@@ -22,8 +24,10 @@ func TestSkipTUIUnusedDoesNotAlterJSON(t *testing.T) {
 	origCPU := collectCPUFunc
 	origMemory := collectMemoryFunc
 	origProcesses := collectProcessesFunc
+	origHostInfo := collectHostInfoFunc
 	t.Cleanup(func() {
 		runCmd = origRunCmd
+		readOSProductVersionFunc = origOSVer
 		commandExists = origCommandExists
 		diskPartitionsFunc = origPartitions
 		diskUsageFunc = origUsage
@@ -31,8 +35,10 @@ func TestSkipTUIUnusedDoesNotAlterJSON(t *testing.T) {
 		collectCPUFunc = origCPU
 		collectMemoryFunc = origMemory
 		collectProcessesFunc = origProcesses
+		collectHostInfoFunc = origHostInfo
 	})
 
+	readOSProductVersionFunc = func() (string, error) { return "26.2", nil }
 	var btCalls atomic.Int32
 	runCmd = func(_ context.Context, name string, args ...string) (string, error) {
 		if name == "system_profiler" {
@@ -45,9 +51,6 @@ func TestSkipTUIUnusedDoesNotAlterJSON(t *testing.T) {
 			if slices.Contains(args, "-json") {
 				return `{"SPHardwareDataType":[{"machine_name":"MacBook Air","chip_type":"Apple M4"}],"SPDisplaysDataType":[{"_name":"Apple M4","_spdisplays_ndrvs":[]},{"_name":"Apple M4","spdisplays_ndrvs":[{"_spdisplays_resolution":"1440 x 932 @ 60.00Hz"}]}]}`, nil
 			}
-		}
-		if name == "sw_vers" {
-			return "26.2\n", nil
 		}
 		return "", errors.New("not mocked")
 	}
@@ -63,18 +66,36 @@ func TestSkipTUIUnusedDoesNotAlterJSON(t *testing.T) {
 	}
 	collectCPUFunc = func() (CPUStatus, error) { return CPUStatus{LogicalCPU: 4}, nil }
 	collectMemoryFunc = func() (MemoryStatus, error) { return MemoryStatus{Total: 8 << 30}, nil }
-	collectProcessesFunc = func() (processSample, error) { return processSample{}, nil }
+	collectProcessesFunc = func(processNameNeeds) (processSample, error) { return processSample{}, nil }
+	var counted []bool
+	collectHostInfoFunc = func(countProcs bool) *host.InfoStat {
+		counted = append(counted, countProcs)
+		if !countProcs {
+			return &host.InfoStat{}
+		}
+		return &host.InfoStat{Procs: 42}
+	}
 
 	tuiCollector := NewCollector(ProcessWatchOptions{})
 	tuiCollector.skipTUIUnused = true
-	_, _ = tuiCollector.Collect()
+	tuiMetrics, _ := tuiCollector.Collect()
 	if btCalls.Load() != 0 {
 		t.Fatalf("skipTUIUnused collector still queried SPBluetoothDataType (%d calls)", btCalls.Load())
 	}
+	if slices.Contains(counted, true) {
+		t.Fatalf("skipTUIUnused collector still counted processes: %v", counted)
+	}
+	if tuiMetrics.Procs != 0 {
+		t.Fatalf("skipTUIUnused Procs = %d, want 0", tuiMetrics.Procs)
+	}
 
+	counted = nil
 	jsonCollector := NewCollector(ProcessWatchOptions{})
-	_, _ = jsonCollector.Collect()
+	jsonMetrics, _ := jsonCollector.Collect()
 	if btCalls.Load() == 0 {
 		t.Fatal("JSON collector expected SPBluetoothDataType call")
+	}
+	if len(counted) == 0 || slices.Contains(counted, false) || jsonMetrics.Procs != 42 {
+		t.Fatalf("JSON collector countProcs calls %v, Procs = %d; want every call counting and 42", counted, jsonMetrics.Procs)
 	}
 }
