@@ -11,7 +11,15 @@ sign_identity=${ORBITA_CODESIGN_IDENTITY:--}
 sparkle_archive=${ORBITA_SPARKLE_ARCHIVE:-}
 update_key=${ORBITA_UPDATE_PUBLIC_KEY:-}
 personal_update=${ORBITA_PERSONAL_UPDATE:-0}
-[[ "$personal_update" == 0 || "$personal_update" == 1 ]] || exit 1
+[[ "$personal_update" == 0 || "$personal_update" == 1 || "$personal_update" == 2 ]] || exit 1
+# Mode 2 is a separate, manually enrolled local-use profile. No unsigned
+# update archives, no trust in arbitrary feeds, and no package updates.
+if [[ "$personal_update" == 2 ]]; then
+  [[ -n "$update_key" && -n "$sparkle_archive" && "$sign_identity" == "-" ]] || {
+    echo "Local personal updates require the verified Sparkle archive, a release public key, and ad-hoc local code signing." >&2
+    exit 1
+  }
+fi
 if [[ "$personal_update" == 1 ]]; then
   [[ -n "$update_key" && -n "$sparkle_archive" && "$sign_identity" == "Apple Development: "* ]] || {
     echo "Personal updates require the verified Sparkle archive, a release public key, and a local Apple Development identity." >&2
@@ -19,7 +27,7 @@ if [[ "$personal_update" == 1 ]]; then
   }
 fi
 if [[ -n "$update_key" ]]; then
-  [[ -n "$sparkle_archive" && ( "$personal_update" == 1 || "$sign_identity" == "Developer ID Application: "* ) ]] || {
+  [[ -n "$sparkle_archive" && ( "$personal_update" == 1 || "$personal_update" == 2 || "$sign_identity" == "Developer ID Application: "* ) ]] || {
     echo "Public automatic updates require the verified Sparkle archive and a Developer ID Application identity." >&2
     exit 1
   }
@@ -33,7 +41,7 @@ fi
 swift_flags=()
 sign_options=()
 [[ "$sign_identity" == "-" ]] || sign_options=(--options runtime --timestamp)
-[[ "$personal_update" == 0 ]] || sign_options=(--options runtime --timestamp=none)
+if [[ "$personal_update" == 1 ]]; then sign_options=(--options runtime --timestamp=none); fi
 if [[ -n "$sparkle_archive" ]]; then
   sparkle_sha=34940e60a4f8a0b1c3bcbb8a6ecc15a0708b55d0b667e9a3bfc732df354bb89e
   [[ "$(shasum -a 256 "$sparkle_archive" | awk '{print $1}')" == "$sparkle_sha" ]] || {
@@ -76,7 +84,11 @@ cat > "$app/Info.plist" <<PLIST
 PLIST
 if [[ -n "$update_key" ]]; then
   plist="$app/Info.plist"
-  /usr/libexec/PlistBuddy -c 'Add :SUFeedURL string https://github.com/golfettina/Orbita/releases/latest/download/appcast.xml' "$plist"
+  feed=https://github.com/golfettina/Orbita/releases/latest/download/appcast.xml
+  if [[ "$personal_update" == 2 ]]; then
+    feed=https://github.com/golfettina/Orbita/releases/download/personal-updates/appcast-personal.xml
+  fi
+  /usr/libexec/PlistBuddy -c "Add :SUFeedURL string $feed" "$plist"
   /usr/libexec/PlistBuddy -c "Add :SUPublicEDKey string $update_key" "$plist"
   /usr/libexec/PlistBuddy -c 'Add :SUVerifyUpdateBeforeExtraction bool true' "$plist"
   /usr/libexec/PlistBuddy -c 'Add :SURequireSignedFeed bool true' "$plist"
@@ -85,7 +97,7 @@ if [[ -n "$update_key" ]]; then
   /usr/libexec/PlistBuddy -c 'Add :SUAllowsPackageUpdates bool false' "$plist"
   /usr/libexec/PlistBuddy -c 'Add :SUEnableAutomaticChecks bool true' "$plist"
   /usr/libexec/PlistBuddy -c 'Add :SUAllowsAutomaticUpdates bool true' "$plist"
-  if [[ "$personal_update" == 1 ]]; then
+  if [[ "$personal_update" != 0 ]]; then
     /usr/libexec/PlistBuddy -c 'Add :SUAutomaticallyUpdate bool true' "$plist"
   else
     /usr/libexec/PlistBuddy -c 'Add :SUAutomaticallyUpdate bool false' "$plist"

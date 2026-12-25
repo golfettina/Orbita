@@ -21,3 +21,9 @@
 3. Configure and verify the signed update feed before advertising automatic installation. Never have Orbita run upstream scripts solely because a new Mole tag appeared.
 
 See [Updates](UPDATES.md) for what works now.
+
+The optional owner's local-use Ed25519 channel is separately documented in
+[Updates](UPDATES.md). It is not a Developer ID/notarized public installer;
+do not attach personal binaries to the stable public release. Review its
+versioned artifacts and signature checks before updating its separate
+prerelease.

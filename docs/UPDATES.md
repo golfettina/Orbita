@@ -57,3 +57,44 @@ bundle identifier checks enabled. Automatic downloading/install is enabled
 initially for this profile. Never distribute this
 development-signed app as a public release. Public builds retain Developer ID
 and notarization requirements, and auto-install remains opt-in.
+
+## Local-use, no-cost Ed25519 channel (separate from public distribution)
+
+For the owner's manually enrolled Macs without a Developer ID,
+`ORBITA_PERSONAL_UPDATE=2` enables the **personal** channel. It requires
+Sparkle 2.11.0 (the pinned archive), the dedicated public Ed25519 key,
+and ad-hoc local code signing (`ORBITA_CODESIGN_IDENTITY=-`). The application
+is not Apple-notarized and is not a public installer. Enrollment is a local
+installation of a verified build on an authorized Mac, not an update to a
+Developer ID or Apple Development-signed installation. No Gatekeeper
+settings are changed.
+
+The separate HTTPS `personal-updates` GitHub prerelease holds only
+versioned, signed local-use archives and `appcast-personal.xml`. The repository
+is public, so these assets must contain exclusively distributable source-built
+code and no local data, credentials, or development certificates. The private
+Ed25519 release key remains only in the release Mac's Keychain (dedicated
+account `orbita-personal-fixed`). This profile requires signed feeds, a
+matching bundle identifier, Ed25519 verification before extraction, and
+no package updates. Stable public releases and their Developer ID
+requirements are unchanged.
+
+Build from a clean, reviewed and committed checkout (with Go on PATH):
+
+```sh
+ORBITA_SPARKLE_ARCHIVE=/path/to/Sparkle-2.11.0.tar.xz \
+ORBITA_PERSONAL_OUTPUT=/path/to/new/output \
+bash scripts/prepare-personal-release.sh
+```
+
+The script does not publish or install anything. It verifies the official
+Sparkle archive before using its tools, obtains the existing public key
+from Keychain, builds and validates the app, creates a versioned ZIP,
+generates the signed personal feed and verifies both signatures. Review
+all generated artifacts and test an upgrade before uploading the ZIP
+**first**, then the feed, to the dedicated prerelease. Keep older archive
+assets when needed; never overwrite a versioned archive after signing.
+The local app updates only from this signed feed. A new source-only stable
+release does not invalidate it. If the private key is lost, the owner's
+Macs require re-enrollment with a new verified local build. Never place
+private signing material in the repository or release files.
